@@ -30,6 +30,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 /** One computer player: gathers, buys, builds a bridge, steals a trophy and brings it home, and fights on the way. */
@@ -104,6 +105,9 @@ final class Bot {
     private LivingEntity enemy;
     private long chaseUntil;
     private long calmUntil;
+    /** Until when this bot neither starts a skirmish with other bots nor is picked for one. */
+    private long truceUntil;
+    private int fights;
     private long hitAt;
     private long healAt;
     private long readyAt;
@@ -140,6 +144,7 @@ final class Bot {
         stunned = 0;
         enemy = null;
         healAt = age + 80;
+        truceUntil = age + 300;
         fleeUntil = 0;
         fled = false;
         drawing = 0;
@@ -195,13 +200,14 @@ final class Bot {
 
     String status() {
         String at = alive() ? body.getLocation().getBlockX() + " " + body.getLocation().getBlockY() + " " + body.getLocation().getBlockZ() : "dead";
-        return "%s [%s] %s/%d at %s, carrying %s, gear %d, diamonds %d, nuggets %d, blocks %d, emeralds %d, bow %s, arrows %d, potions %d, special %s, beheader %s, rescues %d".formatted(name, team.id, plan, step, at, carrying == null ? "-" : carrying.id, gear, diamonds, nuggets, blocks, emeralds, bow, arrows, potions, special, beheader, rescues);
+        return "%s [%s] %s/%d at %s, carrying %s, gear %d, diamonds %d, nuggets %d, blocks %d, emeralds %d, bow %s, arrows %d, potions %d, special %s, beheader %s, rescues %d, fights %d".formatted(name, team.id, plan, step, at, carrying == null ? "-" : carrying.id, gear, diamonds, nuggets, blocks, emeralds, bow, arrows, potions, special, beheader, rescues, fights);
     }
 
     // ---- events ----------------------------------------------------------------------------
 
     void hurt(boolean survives) {
         stop();
+        surface();
         // The sticky ball saves its owner from being knocked off the bridge
         loose = special && team == Monster.SLIME && random.nextBoolean() ? 1 : 8;
         if (drawing > 0) {
@@ -211,11 +217,34 @@ final class Bot {
         if (survives) game.style.cry(body.getLocation(), team, "hurt");
     }
 
+    /**
+     * The planned way cuts through the edges of steps. Physics take over after a hit, and a body that is stuck in a
+     * block falls right through it, so it has to be on top of the step before that.
+     */
+    private void surface() {
+        Location at = body.getLocation();
+        BoundingBox box = body.getBoundingBox();
+        double top = at.getY();
+        for (int x = (int) Math.floor(box.getMinX()); x <= Math.floor(box.getMaxX()); x++)
+            for (int z = (int) Math.floor(box.getMinZ()); z <= Math.floor(box.getMaxZ()); z++)
+                for (int y = at.getBlockY() - 1; y <= at.getBlockY() + 1; y++)
+                    for (BoundingBox part : game.world.getBlockAt(x, y, z).getCollisionShape().getBoundingBoxes()) {
+                        part.shift(x, y, z);
+                        if (part.overlaps(box) && part.getMaxY() - at.getY() <= 1.1) top = Math.max(top, part.getMaxY());
+                    }
+        if (top <= at.getY()) return;
+        at.setY(top + 0.01);
+        body.teleport(at);
+    }
+
     void attacked(LivingEntity attacker) {
         if (carrying != null || inside) return;
-        if (enemy != attacker) readyAt = age + level.reaction / 2;
+        if (enemy != attacker) {
+            readyAt = age + level.reaction / 2;
+            if (skirmish(attacker)) chaseUntil = age + 100;
+        }
         enemy = attacker;
-        chaseUntil = age + 160;
+        if (!skirmish(attacker)) chaseUntil = age + 160;
         // Nobody likes to lose everything they carry: some run home when it gets tight
         if (!fled && body.getHealth() < 9 && random.nextInt(2) == 0) {
             fled = true;
@@ -669,17 +698,23 @@ final class Bot {
         } else if (enemy != best && age >= calmUntil) {
             enemy = best;
             readyAt = age + level.reaction + random.nextInt(level.reaction);
-            chaseUntil = age + 200;
+            chaseUntil = age + (skirmish(best) ? 100 : 200);
+            if (skirmish(best)) fights++;
         }
     }
 
-    /** Whoever only passes by to gather resources is left alone; the hard level spares other bots only. */
+    /** A chance meeting of two computer players, without a theft or an old score to settle. */
+    boolean skirmish(LivingEntity e) {
+        return e instanceof Mannequin && !bots.grudge(team, e) && !(bots.of(e) instanceof Bot b && b.carrying != null) && !contested(e.getLocation());
+    }
+
+    /** People who only pass by to gather resources are left alone below the hard level. Bots fight each other everywhere. */
     private double rated(LivingEntity e, boolean thief) {
         double d = e.getLocation().distance(body.getLocation());
         boolean grudge = bots.grudge(team, e);
-        if (!thief && !grudge && !(level.aggressive && e instanceof Player) && !contested(e.getLocation())) return Double.MAX_VALUE;
+        if (!thief && !grudge && !(level.aggressive && e instanceof Player) && !contested(e.getLocation()) && !(bots.of(e) instanceof Bot b && age >= truceUntil && age >= b.truceUntil)) return Double.MAX_VALUE;
         if (d > (carrying != null || fleeing() ? 4 : level.sight * (thief ? 2 : 1)) || d > 3 && !body.hasLineOfSight(e)) return Double.MAX_VALUE;
-        if (enemy != e && !(grudge && d < 4) && bots.hunters(e, this) >= level.hunters + (thief ? 1 : 0)) return Double.MAX_VALUE;
+        if (enemy != e && !(grudge && d < 4) && bots.hunters(e, this) >= (skirmish(e) ? 1 : level.hunters + (thief ? 1 : 0))) return Double.MAX_VALUE;
         return thief ? d / 2 : d;
     }
 
@@ -691,10 +726,14 @@ final class Bot {
     /** True while the fight decides where to go. */
     private boolean fight() {
         if (enemy == null || !enemy.isValid() || enemy.isDead() || inside) {
+            // One fight is enough for now, the next rival may pass
+            if (enemy instanceof Mannequin) truceUntil = age + 300 + random.nextInt(500);
             enemy = null;
             return false;
         }
         if (age > chaseUntil) {
+            // Rivals of the computer go their ways after a while, otherwise nobody would ever steal a trophy
+            if (skirmish(enemy)) truceUntil = age + 300 + random.nextInt(500);
             enemy = null;
             calmUntil = age + 160;
             stop();
@@ -708,7 +747,7 @@ final class Bot {
         double d = enemy.getLocation().distance(body.getLocation());
         if (d < 3.1 && age >= hitAt && body.hasLineOfSight(enemy)) {
             hitAt = age + level.pause + random.nextInt(6);
-            chaseUntil = Math.max(chaseUntil, age + 60);
+            if (!skirmish(enemy)) chaseUntil = Math.max(chaseUntil, age + 60);
             sneak(false);
             hold(sword());
             face(enemy.getLocation().toVector());
@@ -720,6 +759,11 @@ final class Bot {
             }
             // The enemy may have died, which can even end the match
             if (enemy == null || !alive()) return true;
+            // The winner of a skirmish often lets the other one go
+            if (skirmish(enemy) && enemy.getHealth() < 7 && random.nextInt(3) > 0) {
+                chaseUntil = age - 1;
+                return true;
+            }
         }
         if (team == Monster.BLAZE && potions > 0 && d < 5 && body.getHealth() < 12) drink(new PotionEffect(PotionEffectType.RESISTANCE, 400, 1), new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 400, 0));
         if (carrying != null || fleeing()) return false;
@@ -897,13 +941,30 @@ final class Bot {
 
     private void failed() {
         thinkAt = age + 20;
+        // Knocked into a corner that is too low to walk in: step out of it
+        if (here() == null) {
+            Vector at = body.getLocation().toVector();
+            Pos exit = null;
+            for (int x = -3; x <= 3; x++) for (int y = -1; y <= 1; y++) for (int z = -3; z <= 3; z++) {
+                Pos p = new Pos(at.getBlockX() + x, at.getBlockY() + y, at.getBlockZ() + z);
+                if (bots.paths.standable(p) && (exit == null || distance(p) < distance(exit))) exit = p;
+            }
+            if (exit != null) {
+                stop();
+                from = at;
+                to = bots.paths.point(exit);
+                progress = 0;
+                duration = Math.max(4, distance(exit) / level.speed);
+                thinkAt = age;
+            }
+        }
         if (++failures >= 5) rescue();
     }
 
     /** Last resort if a bot is stuck: start again at the base. */
     private void rescue() {
         rescues++;
-        game.plugin.getLogger().info("Bot stuck, back to base: " + status());
+        game.plugin.getLogger().info("Bot stuck, back to base: " + status() + ", exactly %.2f %.2f %.2f, ground %s, falling %d".formatted(body.getX(), body.getY(), body.getZ(), here(), falling));
         failures = 0;
         falling = 0;
         inside = false;

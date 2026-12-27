@@ -32,14 +32,14 @@ tasks {
     // The original map may be kept locally for comparisons, but is not passed on
     jar {
         exclude("maps/classic.zip")
-        from("CREDITS.md")
+        from("CREDITS.md", "LICENSE")
     }
     val serverPack by registering(Zip::class) {
         description = "Everything needed to start a server: start scripts, plugin, short instructions."
         archiveBaseName = "monsters-trophies-server"
         into("monsters-trophies-server") {
             from("server-pack") { filesMatching("*.sh") { permissions { unix("755") } } }
-            from("CREDITS.md")
+            from("CREDITS.md", "LICENSE")
             into("plugins") { from(jar) }
         }
     }

@@ -48,3 +48,7 @@ This creates the plugin in `build/libs` and the server pack in `build/distributi
 - `docs/CONCEPT.md` describes the rules and what differs from the original.
 - `tools/playtest*.py` play matches with bots against a local test server in offline mode. Never run a public server in offline mode.
 - `tools/map/build.py <original.zip> <arena.zip>` generates the arena from the original map, which is not included, and checks that all routes still work. It needs Python with numpy and scipy. Do not decorate with lapis blocks or lime, blue, orange or purple concrete: bridges can be attached to them.
+
+## License
+
+The code is available under the [MIT License](LICENSE). The arena (`src/main/resources/maps`) and its pictures are not covered by it: they are based on the map by Skywebz, see [CREDITS.md](CREDITS.md).

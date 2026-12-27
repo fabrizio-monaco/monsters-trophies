@@ -241,7 +241,8 @@ public final class Bots implements Listener {
         Bot b = of(e.getEntity());
         if (b == null || e.getFinalDamage() <= 0) return;
         if (e.getDamageSource().getCausingEntity() instanceof LivingEntity attacker) {
-            provoke(b.team, attacker);
+            // A skirmish between two computer players does not concern the rest of their teams
+            if (!b.skirmish(attacker)) provoke(b.team, attacker);
             b.attacked(attacker);
         }
         b.hurt(e.getFinalDamage() < b.body.getHealth());
