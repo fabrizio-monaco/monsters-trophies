@@ -133,7 +133,7 @@ final class Drops {
     private boolean recovered(Drop d, Monster team, Component who, Runnable reward) {
         reward.run();
         game.trophies.back(d.trophy);
-        game.broadcast(Msg.t("trophy.recovered", Msg.arg("player", who), Msg.arg("monster", d.trophy.title())));
+        game.broadcast(Msg.t("trophy.recovered", Msg.arg("player", who), Msg.arg("trophy", d.trophy.prize())));
         for (Player p : game.online(team)) Game.sound(p, "block.beacon.activate", 0.7f, 1.5f);
         return true;
     }

@@ -18,9 +18,9 @@ match:
   shop-teleport-seconds: 3
   spawn-protection-seconds: 3
   arena-mob-cap: 14
-  # How long a trophy lies on the ground after its thief was stopped
+  # How long a trophy lies on the ground after its carrier was stopped
   drop-seconds: 25
-  # Gold nuggets for stopping a thief or recovering your own trophy
+  # Gold nuggets for stopping a carrier or recovering your own trophy
   bounty-nuggets: 6
   # Share of the lost resources that goes to whoever wins the fight
   loot-percent: 50
@@ -36,7 +36,7 @@ settings:
   lose-beheader: true
   late-phase: true
   night: true
-  # New in this version: thieves are visible and slower, and drop the trophy when they are stopped
+  # New in this version: carriers are visible and slower, and drop the trophy when they are stopped
   chase: true
   # Trophies can be stolen from the pedestals of other teams with a Beheader
   home-raids: true

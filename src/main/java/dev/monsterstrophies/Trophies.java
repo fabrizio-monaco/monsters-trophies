@@ -204,7 +204,7 @@ public final class Trophies {
         if (h.trophy == team) game.broadcast(Msg.t("trophy.freed", Msg.arg("player", thief), Msg.arg("team", h.owner.team())));
         else carries(team, h.trophy, thief, "trophy.robbed", Msg.arg("team", h.owner.team()));
         for (Player p : game.online(h.owner)) {
-            Game.title(p, Msg.t("trophy.alarm"), Msg.t("trophy.alarm_sub", Msg.arg("player", thief), Msg.arg("monster", h.trophy.title())), 100, 3500, 700);
+            Game.title(p, Msg.t("trophy.alarm"), Msg.t("trophy.alarm_sub", Msg.arg("player", thief), Msg.arg("trophy", h.trophy.prize())), 100, 3500, 700);
             Game.sound(p, "block.bell.use", 1, 0.8f);
         }
         game.bots.provoke(h.owner, who);
@@ -238,7 +238,7 @@ public final class Trophies {
     /** Tells everyone who has a trophy now, and what that means for them. */
     void carries(Monster team, Monster m, Component thief, String key, net.kyori.adventure.text.ComponentLike... more) {
         List<net.kyori.adventure.text.ComponentLike> args = new java.util.ArrayList<>(List.of(more));
-        args.add(Msg.arg("monster", m.title()));
+        args.add(Msg.arg("trophy", m.prize()));
         args.add(Msg.arg("player", thief));
         game.broadcast(Msg.t(key, args.toArray(net.kyori.adventure.text.ComponentLike[]::new)));
         java.util.Set<Monster> open = java.util.EnumSet.copyOf(game.required(team));
@@ -247,7 +247,7 @@ public final class Trophies {
         for (Player p : game.world.getPlayers()) {
             Monster own = game.teamOf(p);
             if (own == null) continue;
-            if (own == team) Game.title(p, Component.empty(), Msg.t("trophy.ours", Msg.arg("monster", m.title())), 100, 2200, 500);
+            if (own == team) Game.title(p, Component.empty(), Msg.t("trophy.ours", Msg.arg("trophy", m.prize())), 100, 2200, 500);
             else if (last) {
                 Game.title(p, Msg.t("trophy.last"), Msg.t("trophy.last_sub", Msg.arg("player", thief)), 100, 3500, 700);
                 Game.sound(p, "entity.wither.spawn", 0.5f, 1.3f);

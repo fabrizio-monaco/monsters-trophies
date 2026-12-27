@@ -584,7 +584,7 @@ public final class Game {
         t.safeUntil.put(trophy, tick + settings.safeSeconds() * 20L);
         // Further copies of it are of no use any more
         for (Player p : online(team)) for (ItemStack item : p.getInventory().getStorageContents()) if (Items.trophyOf(item) == trophy) item.setAmount(0);
-        broadcast(Msg.t("trophy.returned", Msg.arg("team", team.team()), Msg.arg("monster", trophy.title())));
+        broadcast(Msg.t("trophy.returned", Msg.arg("team", team.team()), Msg.arg("trophy", trophy.prize())));
         for (Player victim : online(trophy)) {
             give(victim, ItemStack.of(Material.GOLD_NUGGET, settings.comebackNuggets()));
             victim.sendMessage(Msg.t("trophy.comeback", Msg.arg("count", settings.comebackNuggets())));

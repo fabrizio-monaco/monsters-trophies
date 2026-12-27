@@ -1,6 +1,6 @@
 # Monsters' Trophies
 
-Two to four monster teams, one tower: steal the heads of the other teams and bring them home. A Paper plugin with its own arena, 1.8-style combat and computer opponents, so you can also play alone.
+Two to four monster teams, one tower: capture the heads of the other teams and bring them home. A Paper plugin with its own arena, 1.8-style combat and computer opponents, so you can also play alone.
 
 A modern remake of the 2015 map by **Skywebz**. See [CREDITS.md](CREDITS.md).
 
@@ -20,6 +20,8 @@ A modern remake of the 2015 map by **Skywebz**. See [CREDITS.md](CREDITS.md).
 **Auf Deutsch:** ZIP aus dem [neuesten Release](https://github.com/fabrizio-monaco/monsters-trophies/releases/latest) entpacken, Java 25 installieren, `start.bat` oder `start.sh` starten. Die Anleitung liegt als `README.txt` bei, das Spiel selbst ist auf Deutsch und Englisch.
 
 ## Play
+
+Capture heads from the tower with a Beheader and place them on your pedestals. Carriers can be stopped, and their trophies snatched; unprotected trophies can even be stolen from bases. Every few minutes an event such as a gold rush or supply crates shakes things up. Computer team mates share what they gather through the team chest.
 
 1. Click a monster in the lobby or use `/mt teams`.
 2. Click ready or use `/mt ready`. The countdown starts when every occupied team is ready.

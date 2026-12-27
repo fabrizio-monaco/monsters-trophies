@@ -77,7 +77,7 @@ final class CarriedTrophies {
             prepare(d);
         });
         TextDisplay label = game.world.spawn(at, TextDisplay.class, d -> {
-            d.text(Msg.t("trophy.name", Msg.arg("monster", m.title())).color(m.color));
+            d.text(m.prize());
             d.setBillboard(Display.Billboard.CENTER);
             d.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
             prepare(d);

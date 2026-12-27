@@ -89,7 +89,7 @@ public final class Items {
 
     public static ItemStack trophy(Player p, Monster m) {
         ItemStack item = head(m);
-        name(p, item, Msg.t("trophy.name", Msg.arg("monster", m.title())).color(m.color));
+        name(p, item, m.prize());
         lore(p, item, Msg.t("trophy.lore"));
         item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
         item.setData(DataComponentTypes.RARITY, ItemRarity.EPIC);

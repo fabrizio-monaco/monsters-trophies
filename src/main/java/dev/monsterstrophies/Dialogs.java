@@ -26,7 +26,7 @@ import org.bukkit.entity.Player;
 public final class Dialogs {
 
     private static final ClickCallback.Options REUSABLE = ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(15)).build();
-    private static final int GUIDE_PAGES = 6;
+    private static final int GUIDE_PAGES = 7;
 
     private final Game game;
 

@@ -79,7 +79,7 @@ Stand on the diamond block for 3 seconds to enter. Purchases use the existing si
 - Only a Beheader can take a head from the tower. A team cannot collect its own.
 - The theft is announced, and the thief's whole team cannot mine for 2 minutes.
 - The head reappears on the tower after 60 seconds, so several teams can hold the same head.
-- A placed head is locked in permanently and cannot be stolen back.
+- A placed head is locked in permanently and cannot be stolen back (changed in section 9).
 - **Catch-up rule:** each player on the team whose head was returned gets 10 nuggets.
 - A Guardian on the tower attacks campers.
 
@@ -176,7 +176,7 @@ Unlike the changes above, these alter the original rules. `settings.chase` and `
 
 **The chase (`chase`)**
 
-- Nobody loses anything when their head is stolen, so the owners no longer get an alarm title. The thief's team sees that it has a trophy, everyone else is offered a bounty. Only a theft that would decide the match gets a large title: match point.
+- Nobody loses anything when their head is stolen, so the owners get no alarm. That is kept for thefts from a base. The thief's team sees that it has a trophy, everyone else is offered a bounty. Only a theft that would decide the match gets a large title: match point.
 - Thieves lose the usual speed bonus, show up on the locator bar, and glow at match point. They cannot enter their mine, arena or shop.
 - A stopped thief drops the trophy where they last stood. It lies there for 25 seconds: rivals can take it, its owners can recover it for a reward. Throwing it to a team mate works, picking it up again oneself takes 5 seconds.
 - Logging out during a fight, or with a trophy, counts as a defeat or drops the trophy.

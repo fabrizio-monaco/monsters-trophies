@@ -58,7 +58,7 @@ class LayoutTest {
 
     @Test
     void nestedTranslationsResolve() {
-        Component c = GlobalTranslator.render(Msg.t("trophy.name", Msg.arg("monster", Monster.SLIME.title())), Locale.GERMANY);
-        assertEquals("Schleim-Trophäe", PlainTextComponentSerializer.plainText().serialize(c));
+        Component c = GlobalTranslator.render(Msg.t("trophy.ours", Msg.arg("trophy", Monster.SLIME.prize())), Locale.GERMANY);
+        assertEquals("Euer Team hat die Schleim-Trophäe! Bringt sie heim", PlainTextComponentSerializer.plainText().serialize(c));
     }
 }

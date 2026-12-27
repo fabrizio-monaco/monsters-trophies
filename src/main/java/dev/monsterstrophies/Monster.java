@@ -114,6 +114,11 @@ public enum Monster {
         return Msg.t("monster." + id).color(color);
     }
 
+    /** Its trophy in team colour, e.g. "Slime Trophy". */
+    public Component prize() {
+        return Msg.t("trophy." + id).color(color);
+    }
+
     public static Monster byId(String id) {
         for (Monster m : values()) if (m.id.equalsIgnoreCase(id)) return m;
         return null;
