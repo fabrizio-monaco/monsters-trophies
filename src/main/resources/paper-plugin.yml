@@ -1,0 +1,9 @@
+name: MonstersTrophies
+version: "${version}"
+main: dev.monsterstrophies.MonstersTrophies
+description: Four monster teams, one tower, three trophies to bring home.
+api-version: "26.3"
+permissions:
+  monsterstrophies.admin:
+    description: Start, stop and configure matches
+    default: op

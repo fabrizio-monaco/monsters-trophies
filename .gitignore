@@ -1,0 +1,9 @@
+.tools/
+.gradle/
+build/
+server/
+__pycache__/
+# The original 2015 map by Skywebz and everything derived from it stay local: there is no known permission to share them
+reference/
+backup/
+src/main/resources/maps/

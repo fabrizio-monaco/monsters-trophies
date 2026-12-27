@@ -1,0 +1,65 @@
+# Monsters' Trophies. Defaults follow the original 2015 map.
+
+# modern: the rebuilt arena. classic: the original look. Takes effect after a restart.
+map: modern
+
+match:
+  min-teams: 2
+  countdown-seconds: 10
+  reset-seconds: 30
+  reconnect-seconds: 180
+  # From this minute on you keep your resources when you die and all ores respawn faster.
+  late-phase-minutes: 30
+  late-ore-seconds: 60
+  mining-lock-seconds: 120
+  trophy-respawn-seconds: 60
+  comeback-nuggets: 10
+  kill-levels: 2
+  shop-teleport-seconds: 3
+  spawn-protection-seconds: 3
+  arena-mob-cap: 14
+
+# Also editable in game through the settings dialog.
+settings:
+  difficulty: NORMAL
+  regeneration: true
+  start-resistance: true
+  lose-beheader: true
+  late-phase: true
+  night: true
+  # Optional extras, not part of the original
+  carrier-glow: false
+  short-game: false
+  time-limit-minutes: 0
+
+prices:
+  iron_boots: 4
+  iron_leggings: 7
+  iron_chestplate: 8
+  diamond_boots: 8
+  diamond_leggings: 14
+  diamond_chestplate: 16
+  golden_boots: 4
+  golden_leggings: 7
+  golden_chestplate: 8
+  iron_sword: 5
+  golden_sword: 8
+  diamond_sword: 3
+  bow: 3
+  infinity_bow: 3
+  arrow: 1
+  iron_pickaxe: 7
+  golden_pickaxe: 8
+  diamond_pickaxe: 3
+  bridge: 4
+  beheader: 2
+  bookshelf: 5
+  level: 2
+  sticky_ball: 4
+  sticky_potion: 2
+  spider_legs: 4
+  spider_poison: 2
+  flaming_rod: 4
+  flaming_wall: 2
+  dragon_staff: 4
+  dragon_cheer: 2
