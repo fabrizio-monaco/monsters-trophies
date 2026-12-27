@@ -83,6 +83,10 @@ final class Bot {
     private boolean inside;
     private int gear;
     private Monster wanted;
+    /** Set if the wanted trophy stands on the pedestal of another team. */
+    private Trophies.Home goal;
+    private int lapis;
+    private boolean stored;
     private long respawnAt = -1;
     private int rescues;
     private long age;
@@ -205,7 +209,7 @@ final class Bot {
 
     String status() {
         String at = alive() ? body.getLocation().getBlockX() + " " + body.getLocation().getBlockY() + " " + body.getLocation().getBlockZ() : "dead";
-        return "%s [%s] %s/%d at %s, carrying %s, gear %d, diamonds %d, nuggets %d, blocks %d, emeralds %d, bow %s, arrows %d, potions %d, special %s, beheader %s, rescues %d, fights %d".formatted(name, team.id, plan, step, at, carrying == null ? "-" : carrying.id, gear, diamonds, nuggets, blocks, emeralds, bow, arrows, potions, special, beheader, rescues, fights);
+        return "%s [%s] %s/%d at %s, carrying %s, gear %d, diamonds %d, nuggets %d, blocks %d, emeralds %d, lapis %d, bow %s, arrows %d, potions %d, special %s, beheader %s, rescues %d, fights %d".formatted(name, team.id, plan, step, at, carrying == null ? "-" : carrying.id, gear, diamonds, nuggets, blocks, emeralds, lapis, bow, arrows, potions, special, beheader, rescues, fights);
     }
 
     // ---- events ----------------------------------------------------------------------------
@@ -266,15 +270,15 @@ final class Bot {
             case NUGGET -> nuggets += count;
             case DIAMOND -> diamonds += count;
             case EMERALD -> emeralds += count;
-            default -> { }
+            case LAPIS -> lapis += count;
         }
     }
 
     /** The winner of the fight gets the same share as from a player. */
     void lose(LivingEntity winner) {
-        if (carrying != null) game.trophies.drop(carrying, ground, body.getUniqueId());
+        if (carrying != null) game.trophies.drop(carrying, ground, body.getUniqueId(), Component.text(name, team.color), team);
         if (winner != null) game.spoils(winner, carrying != null, game.late() ? java.util.Map.of()
-            : java.util.Map.of(Material.GOLD_NUGGET, nuggets, Material.DIAMOND, diamonds, Material.EMERALD, emeralds));
+            : java.util.Map.of(Material.GOLD_NUGGET, nuggets, Material.DIAMOND, diamonds, Material.EMERALD, emeralds, Material.LAPIS_LAZULI, lapis));
         game.events.collected(body, winner);
     }
 
@@ -331,7 +335,7 @@ final class Bot {
         carrying = null;
         // The same losses as for players
         if (game.settings.loseBeheader()) beheader = false;
-        if (!game.late()) diamonds = nuggets = blocks = emeralds = arrows = 0;
+        if (!game.late()) diamonds = nuggets = blocks = emeralds = arrows = lapis = 0;
         respawnAt = age + level.respawn * 20L;
     }
 
@@ -434,7 +438,7 @@ final class Bot {
             if (until == 0) {
                 until = 1;
                 // Mining is locked for the whole team after a theft
-                mine = needsDiamonds() && game.lockTicks(team) == 0 && nextDiamond() < 600 && !peopleIn(team.mine);
+                mine = (needsDiamonds() || helps() && random.nextBoolean()) && game.lockTicks(team) == 0 && nextDiamond() < 600 && !peopleIn(team.mine);
             }
             Monster.Gate gate = mine ? team.mine : team.arenaGate;
             if (!reach(gate.entrance(), 1.2)) return;
@@ -464,6 +468,7 @@ final class Bot {
             game.world.playSound(body.getLocation(), "block.stone.break", SoundCategory.BLOCKS, 0.8f, 0.8f);
             if (ore.type() == Layout.OreType.DIAMOND) diamonds++;
             else if (ore.type() == Layout.OreType.EMERALD) emeralds++;
+            else lapis++;
             step = 1;
             until = game.tick() + 900;
             thinkAt = age + 8 + random.nextInt(15);
@@ -504,7 +509,7 @@ final class Bot {
             // Diamonds first, then emeralds for tricks, others only if they lie on the way
             boolean wanted = o.type() == Layout.OreType.DIAMOND ? needsDiamonds() : o.type() == Layout.OreType.EMERALD && emeralds < emeraldGoal();
             double score = distance(o.pos()) + (o.type() == Layout.OreType.DIAMOND ? 0 : 60);
-            if (!wanted && (score > 66 || !needsDiamonds())) continue;
+            if (!wanted && !helps() && (score > 66 || !needsDiamonds())) continue;
             if (score < bestScore) {
                 bestScore = score;
                 best = o;
@@ -555,7 +560,7 @@ final class Bot {
         inside = false;
         ore = null;
         hold(sword());
-        begin(!needsDiamonds() && !beheader || nuggets >= 12 ? Plan.SHOP : Plan.FARM);
+        begin(!needsDiamonds() && !beheader || nuggets >= 12 || helps() && diamonds + emeralds + lapis >= 3 ? Plan.SHOP : Plan.FARM);
     }
 
     private void shop() {
@@ -567,15 +572,65 @@ final class Bot {
             warp(team.shop);
             inside = true;
             step = 2;
-            thinkAt = age + 60 + random.nextInt(80);
+            stored = false;
+            thinkAt = age + 40 + random.nextInt(40);
+        } else if (step == 2 && helps() && !stored) {
+            // First the common chest, then the own shopping
+            Pos chest = Layout.chest(team);
+            List<Pos> found = distance(chest) <= 2.4 ? null : path(chest, p -> near(p, chest, 1.8), 4000);
+            if (found != null && found.size() > 1) {
+                follow(found);
+                return;
+            }
+            stored = true;
+            store(chest);
+            thinkAt = age + 30 + random.nextInt(30);
         } else {
             boolean open = padOpen();
             buy(open);
             warp(team.base);
             inside = false;
             wanted = null;
+            goal = null;
             // Players do not run off unequipped either
             begin(beheader && gear > 0 && (open || blocks >= 24) && game.lockTicks(team) <= 400 ? Plan.RAID : Plan.FARM);
+        }
+    }
+
+    /** People in the team can use what this bot gathers. */
+    private boolean helps() {
+        return !game.online(team).isEmpty();
+    }
+
+    /** Half of the gems and nuggets, all of the lapis, and whatever the bot has no use for. */
+    private void store(Pos at) {
+        if (!(at.block(game.world).getState() instanceof org.bukkit.block.Chest chest)) return;
+        boolean equipped = gear >= level.maxGear;
+        int d = beheader ? diamonds : diamonds / 2, e = emeraldGoal() == 0 ? emeralds : emeralds / 2, n = equipped ? Math.max(0, nuggets - 8) : gear == 0 ? 0 : nuggets / 2;
+        diamonds -= d;
+        emeralds -= e;
+        nuggets -= n;
+        Component list = Component.empty();
+        for (ItemStack item : List.of(ItemStack.of(Material.DIAMOND, Math.max(1, d)), ItemStack.of(Material.EMERALD, Math.max(1, e)), ItemStack.of(Material.LAPIS_LAZULI, Math.max(1, lapis)), ItemStack.of(Material.GOLD_NUGGET, Math.max(1, n)))) {
+            int count = switch (item.getType()) {
+                case DIAMOND -> d;
+                case EMERALD -> e;
+                case LAPIS_LAZULI -> lapis;
+                default -> n;
+            };
+            if (count == 0) continue;
+            chest.getBlockInventory().addItem(item);
+            list = list.append(Component.text(" " + count + " ")).append(Msg.icon(item.getType()));
+        }
+        lapis = 0;
+        if (d + e + n == 0 && list.equals(Component.empty())) return;
+        face(at.center(game.world, 0.5).toVector());
+        body.swingMainHand();
+        chest.open();
+        game.plugin.getServer().getScheduler().runTaskLater(game.plugin, chest::close, 20);
+        for (Player p : game.online(team)) {
+            p.sendMessage(Msg.t("bots.stored", Msg.arg("player", Component.text(name, team.color)), Msg.arg("items", list)));
+            Game.sound(p, "entity.item.pickup", 0.5f, 1.2f);
         }
     }
 
@@ -637,16 +692,24 @@ final class Bot {
             begin(Plan.FARM);
             return;
         }
-        if (wanted == null || game.trophies.missingTicks(wanted) > 0) wanted = choose();
+        if (goal != null && !game.trophies.robbable(team, goal)) wanted = null;
+        if (wanted == null || goal == null && game.trophies.missingTicks(wanted) > 0) {
+            goal = chooseHome();
+            wanted = goal != null ? goal.trophy() : choose();
+        }
         if (wanted == null) {
             thinkAt = age + 40;
             return;
         }
-        Pos trophy = wanted.trophy;
+        Pos trophy = goal != null ? goal.spot() : wanted.trophy;
         if (distance(trophy) > 2.6 || step == 0) {
             step = 0;
             List<Pos> found = path(trophy, p -> near(p, trophy, 2.3), 60_000);
-            if (found == null) bridge();
+            if (found == null && goal != null) {
+                goal = null;
+                wanted = null;
+                thinkAt = age + 40;
+            } else if (found == null) bridge();
             else if (found.size() > 1) follow(found);
             else {
                 step = 1;
@@ -663,9 +726,19 @@ final class Bot {
         patience = 0;
         face(trophy.center(game.world, 0.3).toVector());
         body.swingMainHand();
-        carrying = wanted;
         beheader = false;
         stolen++;
+        if (goal != null) {
+            Trophies.Home home = goal;
+            goal = null;
+            wanted = null;
+            carrying = home.trophy() == team ? null : home.trophy();
+            hold(sword());
+            game.trophies.robbed(team, Component.text(name, team.color), body, home);
+            begin(carrying == null ? Plan.FARM : Plan.RETURN);
+            return;
+        }
+        carrying = wanted;
         game.trophies.take(team, Component.text(name, team.color), body.getEyeLocation(), wanted);
         hold(sword());
         wanted = null;
@@ -675,6 +748,18 @@ final class Bot {
     private static boolean holds(Player p, Monster m) {
         for (ItemStack item : p.getInventory().getStorageContents()) if (Items.trophyOf(item) == m) return true;
         return false;
+    }
+
+    /** Sometimes a base is the better target, above all that of a team which is about to win. */
+    private Trophies.Home chooseHome() {
+        if (level.tricks == 0) return null;
+        Trophies.Home best = null;
+        for (Trophies.Home h : game.trophies.homes()) {
+            if (!game.trophies.robbable(team, h)) continue;
+            boolean winning = game.team(h.owner()).returned.size() >= game.required(h.owner()).size() - 1;
+            if (random.nextDouble() < (winning ? 0.2 : 0.07) && (best == null || h.trophy() != team)) best = h;
+        }
+        return best;
     }
 
     private Monster choose() {

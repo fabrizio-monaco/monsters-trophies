@@ -101,6 +101,12 @@ public final class Listeners implements Listener {
             if (Items.id(hand).equals(ShopItem.BEHEADER.id())) game.trophies.steal(p, f, trophy, hand);
             return;
         }
+        Trophies.Home home = game.trophies.homeAt(pos);
+        if (home != null) {
+            e.setCancelled(true);
+            if (Items.id(hand).equals(ShopItem.BEHEADER.id())) game.trophies.rob(p, f, home, hand);
+            return;
+        }
         if (game.lockTicks(f.team) > 0) {
             e.setCancelled(true);
             p.sendActionBar(Msg.t("trophy.locked", Msg.arg("time", Msg.clock(game.lockTicks(f.team) / 20))));
@@ -290,7 +296,7 @@ public final class Listeners implements Listener {
             // Passing it on is fine, hiding it is not
             Fighter f = game.fighter(e.getPlayer());
             e.getItemDrop().remove();
-            game.trophies.drop(m, f.ground != null ? f.ground : e.getPlayer().getLocation(), f.id);
+            game.trophies.drop(m, f.ground != null ? f.ground : e.getPlayer().getLocation(), f.id, Component.text(f.name, f.team.color), f.team);
         }
     }
 

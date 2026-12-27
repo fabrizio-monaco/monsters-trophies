@@ -25,12 +25,12 @@ con('tick sprint 36000t'); t = time.time(); last = ''; first = None
 while time.time() - t < SECS:
     time.sleep(2.5 if first else .3); s = con('mt bots status', .3); new = [re.sub(r'.*INFO\]: ', '', l) for l in s.split('\n') if 'rescues' in l]
     if new and new != last: last = new; clock = re.search(r'Match time (\S+)', s)[1]; gears = [l.split(' at ')[0] + l[l.find(', carrying'):].replace(', beheader', ' b').replace('diamonds','d').replace('nuggets','n').replace('blocks','bl') for l in new]; (first or time.time() - t > SECS - 6) and print(clock, *gears, sep=' | ')
-    if not first and 'has been stolen by' in log()[start:]: first = re.search(r'Match time (\S+)', s)[1]; print('FIRST THEFT before', first)
+    if not first and 'has captured the trophy' in log()[start:]: first = re.search(r'Match time (\S+)', s)[1]; print('FIRST THEFT before', first)
     if re.search(r'won|wins|win ', log()[start:]) : break
 con('tick sprint stop', .5); out = re.sub(r'\x1b\[[0-9;]*m', '', log()[start:])
-ev = [re.sub(r'.*INFO\]: ', '', l) for l in out.split('\n') if re.search('stolen|returned the|stuck|killed|fell|died|slain|win|Draw|sprint|completed', l)]
+ev = [re.sub(r'.*INFO\]: ', '', l) for l in out.split('\n') if re.search('captured|stolen|returned the|stuck|killed|fell|died|slain|win|Draw|sprint|completed', l)]
 print(*ev[:60], sep='\n')
-check('bots steal', 'has been stolen by' in out); check('bots return trophies', 'returned the trophy' in out); check('no bot stuck', 'stuck' not in out, out.count('stuck'))
+check('bots steal', 'has captured the trophy' in out); check('bots return trophies', 'returned the trophy' in out); check('no bot stuck', 'stuck' not in out, out.count('stuck'))
 check('client fine', not a.error, a.error); con('gamemode adventure SlimeBot'); con('mt stop', .8)
 check('bots gone', 'GONE' in con('execute in monsterstrophies:arena positioned 1046 100 -640 unless entity @e[type=mannequin,tag=bot,distance=..400] run say GONE'))
 print('RESULT', 'OK' if not fails else fails)

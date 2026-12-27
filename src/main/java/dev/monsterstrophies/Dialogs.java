@@ -179,13 +179,13 @@ public final class Dialogs {
         List<DialogInput> inputs = List.of(
             DialogInput.singleOption("difficulty", Msg.render(p, Msg.t("settings.difficulty")), levels).build(),
             toggle(p, "regeneration", s.regeneration()), toggle(p, "start_resistance", s.startResistance()), toggle(p, "lose_beheader", s.loseBeheader()),
-            toggle(p, "late_phase", s.latePhase()), toggle(p, "night", s.night()), toggle(p, "chase", s.chase()), toggle(p, "events", s.events()), toggle(p, "carrier_glow", s.carrierGlow()), toggle(p, "short_game", s.shortGame()),
+            toggle(p, "late_phase", s.latePhase()), toggle(p, "night", s.night()), toggle(p, "chase", s.chase()), toggle(p, "home_raids", s.homeRaids()), toggle(p, "events", s.events()), toggle(p, "carrier_glow", s.carrierGlow()), toggle(p, "short_game", s.shortGame()),
             DialogInput.numberRange("time_limit", Msg.render(p, Msg.t("settings.time_limit")), 0, 120).step(10f).initial((float) s.timeLimit()).build());
         ActionButton save = button(p, Msg.t("settings.save"), null, 150, (clicker, view) -> {
             if (!clicker.hasPermission("monsterstrophies.admin")) return;
             var c = game.plugin.getConfig();
             c.set("settings.difficulty", String.valueOf(view.getText("difficulty")).toUpperCase(Locale.ROOT));
-            for (String key : List.of("regeneration", "start_resistance", "lose_beheader", "late_phase", "night", "chase", "events", "carrier_glow", "short_game"))
+            for (String key : List.of("regeneration", "start_resistance", "lose_beheader", "late_phase", "night", "chase", "home_raids", "events", "carrier_glow", "short_game"))
                 c.set("settings." + key.replace('_', '-'), Boolean.TRUE.equals(view.getBoolean(key)));
             Float limit = view.getFloat("time_limit");
             c.set("settings.time-limit-minutes", limit == null ? 0 : Math.round(limit));

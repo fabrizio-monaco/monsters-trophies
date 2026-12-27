@@ -25,6 +25,8 @@ match:
   # Share of the lost resources that goes to whoever wins the fight
   loot-percent: 50
   event-minutes: 4
+  # How long a trophy is safe on its pedestal, and the others after a team has lost one
+  pedestal-safe-seconds: 120
 
 # Also editable in game through the settings dialog.
 settings:
@@ -36,6 +38,8 @@ settings:
   night: true
   # New in this version: thieves are visible and slower, and drop the trophy when they are stopped
   chase: true
+  # Trophies can be stolen from the pedestals of other teams with a Beheader
+  home-raids: true
   # Supply crates, gold rush, moon jumps and bounties every few minutes
   events: true
   # Optional extras, not part of the original

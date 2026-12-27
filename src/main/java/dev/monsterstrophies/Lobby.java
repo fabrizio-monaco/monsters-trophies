@@ -121,7 +121,7 @@ public final class Lobby {
         text(m.trophy.center(world, 1.9), 0.9f, 0.6f, true, () -> game.trophies.status(m));
         m.pedestals().forEach((trophy, pos) -> text(pos.center(world, 2.2), 0.8f, 0.5f, true, () -> {
             Game.Team t = game.team(m);
-            return trophy.title().append(t != null && t.returned.contains(trophy) ? Component.text(" ✔", NamedTextColor.GREEN) : Component.empty());
+            return trophy.title().append(t != null && t.returned.contains(trophy) ? Component.text(" ✔" + game.trophies.shield(m, trophy), NamedTextColor.GREEN) : Component.empty());
         }));
 
         // The locator bar shows every base in its team colour

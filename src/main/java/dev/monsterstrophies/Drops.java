@@ -29,11 +29,15 @@ final class Drops {
         final long until;
         /** The last thief, who has to leave it to others for a moment. */
         final java.util.UUID by;
+        final Component name;
+        final Monster team;
         ItemDisplay head;
         TextDisplay label;
 
-        Drop(Monster trophy, Location at, long from, long until, java.util.UUID by) {
+        Drop(Monster trophy, Location at, long from, long until, java.util.UUID by, Component name, Monster team) {
             this.by = by;
+            this.name = name;
+            this.team = team;
             this.trophy = trophy;
             this.at = at;
             this.from = from;
@@ -48,12 +52,12 @@ final class Drops {
         this.game = game;
     }
 
-    void add(Monster m, Location ground, java.util.UUID by) {
+    void add(Monster m, Location ground, java.util.UUID by, Component name, Monster team) {
         Location at = ground.clone();
         at.setPitch(0);
         // Nobody can lie on top of an older copy of the same trophy
         drops.removeIf(d -> d.trophy == m && d.at.distanceSquared(at) < 4 && remove(d));
-        Drop drop = new Drop(m, at, game.tick() + 25, game.tick() + game.settings.dropSeconds() * 20L, by);
+        Drop drop = new Drop(m, at, game.tick() + 25, game.tick() + game.settings.dropSeconds() * 20L, by, name, team);
         drop.head = game.world.spawn(at.clone().add(0, 1, 0), ItemDisplay.class, d -> {
             d.setPersistent(false);
             d.setItemStack(Items.head(m));
@@ -105,7 +109,7 @@ final class Drops {
             if (f.team == d.trophy) return recovered(d, f.team, Component.text(f.name, f.team.color), () -> Game.give(p, org.bukkit.inventory.ItemStack.of(org.bukkit.Material.GOLD_NUGGET, game.settings.bounty())));
             if (!game.trophies.wants(f.team, d.trophy)) continue;
             game.trophies.hand(p, d.trophy);
-            game.trophies.carries(f.team, d.trophy, Component.text(f.name, f.team.color), "trophy.picked");
+            carried(d, f.team, Component.text(f.name, f.team.color));
             return true;
         }
         for (Bot b : game.bots.all()) {
@@ -114,10 +118,16 @@ final class Drops {
             if (b.team == d.trophy) return recovered(d, b.team, name, () -> b.nuggets += game.settings.bounty());
             if (b.carrying != null || !game.trophies.wants(b.team, d.trophy)) continue;
             b.grab(d.trophy);
-            game.trophies.carries(b.team, d.trophy, name, "trophy.picked");
+            carried(d, b.team, name);
             return true;
         }
         return false;
+    }
+
+    /** Taken over from a team mate, or snatched from somebody else. */
+    private void carried(Drop d, Monster team, Component who) {
+        if (team == d.team) game.trophies.carries(team, d.trophy, who, "trophy.passed");
+        else game.trophies.carries(team, d.trophy, who, "trophy.snatched", Msg.arg("from", d.name));
     }
 
     private boolean recovered(Drop d, Monster team, Component who, Runnable reward) {

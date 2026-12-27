@@ -191,3 +191,9 @@ Unlike the changes above, these alter the original rules. `settings.chase` and `
 - Rescue Feather (3 nuggets, one at the start): throws a falling player back up, 20 seconds cooldown. Computer players do not use it.
 
 **Events (`events`)**, about every 4 minutes in random order: supply crates at two opposite edges, so that each team has one equally close; gold rush; moon jump; bounty on a member of the leading team.
+
+**Stealing from bases (`home-raids`)**: with a Beheader a trophy can be taken from another team's pedestal, or a team can free its own head there. This time the owners do get an alarm. A trophy is safe for 2 minutes after it was placed, and the others for 2 minutes after a team has lost one. The usual 2-minute lock applies to the thief's team. Computer players do this from the normal level on, more often against a team that is about to win.
+
+**Sharing**: computer players in a team with people mine all ores while no one else of the team is in the mine, and put half of the gems and nuggets, all lapis and everything they cannot use into the chest of the team's shop. Computer opponents spend their resources on a Beheader, gear, bridge blocks, bow and team items; whoever defeats them gets half of the rest.
+
+**Wording**: a head is captured from the tower, snatched from a carrier, and stolen from a base.

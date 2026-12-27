@@ -116,13 +116,12 @@ public final class Trophies {
     void take(Monster team, Component thief, org.bukkit.Location eyes, Monster m) {
         m.trophy.block(game.world).setType(Material.AIR, false);
         missing.put(m, game.tick() + game.settings.trophySeconds() * 20L);
-        int lock = game.settings.lockSeconds() * 20;
-        game.team(team).lockedUntil = game.tick() + lock;
-        for (Player mate : game.online(team)) applyLock(mate, team);
-
+        lock(team);
         carries(team, m, thief, "trophy.stolen");
-        game.bots.robbed(m);
-        for (Player owner : game.online(m)) owner.sendMessage(Msg.t(game.settings.chase() ? "trophy.yours" : "trophy.yours_classic", Msg.arg("time", Msg.clock(game.settings.trophySeconds())), Msg.arg("count", game.settings.bounty())));
+        effects(m, m.trophy, eyes);
+    }
+
+    private void effects(Monster m, Pos spot, org.bukkit.Location eyes) {
         String cry = switch (m) {
             case SLIME -> "entity.slime.attack";
             case CAVE_SPIDER -> "entity.spider.ambient";
@@ -130,10 +129,87 @@ public final class Trophies {
             case ENDERMAN -> "entity.enderman.scream";
         };
         for (Player all : game.world.getPlayers()) Game.sound(all, cry, 1, 1);
-        var from = m.trophy.center(game.world, 0.4);
+        var from = spot.center(game.world, 0.4);
         game.world.spawnParticle(Particle.TRAIL, from, 60, 0.4, 0.4, 0.4, 0, new Particle.Trail(eyes, m.bukkitColor(), 25));
         game.world.spawnParticle(Particle.FLASH, from, 1, m.bukkitColor());
         game.ui.refresh();
+    }
+
+    /** Mining and beheading are locked for the whole team after a raid. */
+    private void lock(Monster team) {
+        game.team(team).lockedUntil = game.tick() + game.settings.lockSeconds() * 20L;
+        for (Player mate : game.online(team)) applyLock(mate, team);
+    }
+
+    // ---- raids on the pedestals ------------------------------------------------------------
+
+    /** A trophy on the pedestal of the team that has brought it home. */
+    record Home(Monster owner, Monster trophy, Pos spot) {}
+
+    Home homeAt(Pos pos) {
+        for (Home h : homes()) if (h.spot.equals(pos)) return h;
+        return null;
+    }
+
+    List<Home> homes() {
+        List<Home> list = new java.util.ArrayList<>();
+        for (Game.Team t : game.teams().values()) for (Monster m : t.returned) list.add(new Home(t.monster, m, t.monster.pedestals().get(m).up(1)));
+        return list;
+    }
+
+    private long safeTicks(Home h) {
+        return Math.max(0, game.team(h.owner).safeUntil.getOrDefault(h.trophy, 0L) - game.tick());
+    }
+
+    /** Remaining protection, shown above the pedestal. */
+    String shield(Monster owner, Monster m) {
+        long ticks = game.running() && game.settings.homeRaids() ? safeTicks(new Home(owner, m, null)) : 0;
+        return ticks > 0 ? "  \uD83D\uDEE1 " + Msg.clock((ticks + 19) / 20) : "";
+    }
+
+    /** Useful are trophies the team still needs, and its own head, which is then lost for the owner. */
+    boolean robbable(Monster team, Home h) {
+        return game.settings.homeRaids() && h.owner != team && safeTicks(h) == 0 && game.team(h.owner).returned.contains(h.trophy) && (h.trophy == team || wants(team, h.trophy));
+    }
+
+    void rob(Player p, Fighter f, Home h, ItemStack beheader) {
+        if (h.owner == f.team || !game.settings.homeRaids()) return;
+        if (game.lockTicks(f.team) > 0) {
+            p.sendActionBar(Msg.t("trophy.locked", Msg.arg("time", Msg.clock(game.lockTicks(f.team) / 20))));
+            return;
+        }
+        if (safeTicks(h) > 0) {
+            p.sendActionBar(Msg.t("trophy.safe", Msg.arg("time", Msg.clock((safeTicks(h) + 19) / 20))));
+            return;
+        }
+        if (!robbable(f.team, h)) {
+            p.sendActionBar(Msg.t("trophy.already"));
+            return;
+        }
+        beheader.subtract();
+        f.stolen++;
+        f.protectedUntil = 0;
+        if (h.trophy != f.team) hand(p, h.trophy);
+        robbed(f.team, Component.text(p.getName(), f.team.color), p, h);
+        Game.sound(p, "entity.item.break", 1, 1);
+    }
+
+    /** The pedestal is empty again, and this time the owners really have lost something. */
+    void robbed(Monster team, Component thief, org.bukkit.entity.LivingEntity who, Home h) {
+        Game.Team victim = game.team(h.owner);
+        victim.returned.remove(h.trophy);
+        for (Monster m : victim.returned) victim.safeUntil.merge(m, game.tick() + game.settings.safeSeconds() * 20L, Math::max);
+        game.arena.change(h.spot).setType(Material.AIR, false);
+        lock(team);
+        if (h.trophy == team) game.broadcast(Msg.t("trophy.freed", Msg.arg("player", thief), Msg.arg("team", h.owner.team())));
+        else carries(team, h.trophy, thief, "trophy.robbed", Msg.arg("team", h.owner.team()));
+        for (Player p : game.online(h.owner)) {
+            Game.title(p, Msg.t("trophy.alarm"), Msg.t("trophy.alarm_sub", Msg.arg("player", thief), Msg.arg("monster", h.trophy.title())), 100, 3500, 700);
+            Game.sound(p, "block.bell.use", 1, 0.8f);
+        }
+        game.bots.provoke(h.owner, who);
+        game.bots.robbed(h.owner);
+        effects(h.trophy, h.spot, who.getEyeLocation());
     }
 
     /** Whether this trophy still brings the team closer to victory. */
@@ -160,8 +236,11 @@ public final class Trophies {
     }
 
     /** Tells everyone who has a trophy now, and what that means for them. */
-    void carries(Monster team, Monster m, Component thief, String key) {
-        game.broadcast(Msg.t(key, Msg.arg("monster", m.title()), Msg.arg("player", thief)));
+    void carries(Monster team, Monster m, Component thief, String key, net.kyori.adventure.text.ComponentLike... more) {
+        List<net.kyori.adventure.text.ComponentLike> args = new java.util.ArrayList<>(List.of(more));
+        args.add(Msg.arg("monster", m.title()));
+        args.add(Msg.arg("player", thief));
+        game.broadcast(Msg.t(key, args.toArray(net.kyori.adventure.text.ComponentLike[]::new)));
         java.util.Set<Monster> open = java.util.EnumSet.copyOf(game.required(team));
         open.removeAll(game.team(team).returned);
         boolean last = open.size() == 1 && open.contains(m);
@@ -184,8 +263,8 @@ public final class Trophies {
     }
 
     /** The thief was stopped here. */
-    void drop(Monster m, org.bukkit.Location ground, java.util.UUID by) {
-        if (game.settings.chase() && ground != null && game.running()) drops.add(m, ground, by);
+    void drop(Monster m, org.bukkit.Location ground, java.util.UUID by, Component name, Monster team) {
+        if (game.settings.chase() && ground != null && game.running()) drops.add(m, ground, by, name, team);
     }
 
     /** Takes every trophy from a player and leaves it on the ground. */
@@ -194,12 +273,12 @@ public final class Trophies {
             Monster m = Items.trophyOf(item);
             if (m == null) continue;
             item.setAmount(0);
-            drop(m, f.ground, f.id);
+            drop(m, f.ground, f.id, Component.text(f.name, f.team.color), f.team);
         }
         Monster held = Items.trophyOf(p.getItemOnCursor());
         if (held != null) {
             p.setItemOnCursor(null);
-            drop(held, f.ground, f.id);
+            drop(held, f.ground, f.id, Component.text(f.name, f.team.color), f.team);
         }
     }
 

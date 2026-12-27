@@ -40,5 +40,5 @@ tp(a, 1070.5, 82, -625.5); n = shoot(); check('shooting works', n == 4, n); tp(a
 # 6 alarm
 con('mt skip 125'); con('give SlimeBot diamond 2'); tp(a, 1072.5, 71, -604.5); a.click(1070, 74, -605, 5); time.sleep(.4); b.log.clear(); a.log.clear()
 tp(a, 1045.5, 155, -635.5); hold(a, '"beheader"'); a.dig(1043, 155, -636, 2); time.sleep(.6)
-check('stolen', b.has('chat', 'gestohlen'), (a.log[-3:], b.log)); check('no false alarm for the owners', not b.has('title', 'gestohlen'), b.log); check('owners know that nothing is lost', b.has('chat', 'verliert nichts'), b.log)
+check('stolen', b.has('chat', 'erbeutet'), (a.log[-3:], b.log)); check('no false alarm for the owners', not b.has('title', 'gestohlen'), b.log)
 check('client fine', not a.error and not b.error, (a.error, b.error)); print('RESULT', 'OK' if not fails else fails)

@@ -131,6 +131,11 @@ public final class Layout {
         SHOP_SIGNS.put(new Pos(x, 74, consumableZ), consumable);
     }
 
+    /** The chest in the team's own shop. */
+    static Pos chest(Monster m) {
+        return SHOP_CHESTS.stream().filter(c -> c.y() == m.shop.y() && c.z() == m.shop.z()).min(java.util.Comparator.comparingInt(c -> Math.abs(c.x() - m.shop.x()))).orElseThrow();
+    }
+
     /** Places nobody may block with bridge blocks: ways in and out, pedestals, pads and the whole tower. */
     static boolean keepFree(Pos p) {
         if (p.y() >= 95 && Math.hypot(p.x() - TOWER.x(), p.z() - TOWER.z()) < 60) return true;

@@ -24,7 +24,7 @@ tp(a, 969.5, 78, -664.5); hold(a, 'stone_pickaxe'); con('gamemode spectator Blaz
 con('execute in monsterstrophies:arena run fill 968 77 -664 970 79 -664 air'); 
 a.dig(968, 76, -665, 1.2); time.sleep(.4); check('mine lapis', amount(a, 'lapis_lazuli') == 1, (amount(a, 'lapis_lazuli'), a.pos))
 tp(a, 1048.5, 155, -636.5); hold(a, '"beheader"'); a.dig(1050, 155, -636, 1.9); time.sleep(.5)
-check('steal trophy', b.has('chat', 'Höhlenspinne.*gestohlen'), (a.log[-3:], a.pos)); check('trophy in hand', 'trophy:cave_spider' in inv(a))
+check('steal trophy', b.has('chat', 'Höhlenspinne.*erbeutet'), (a.log[-3:], a.pos)); check('trophy in hand', 'trophy:cave_spider' in inv(a))
 floating = lambda: con('execute in monsterstrophies:arena positioned 1046 100 -640 if entity @e[type=item_display,tag=carried_trophy,distance=..300] run say FLOATING')
 check('trophy floats above thief', 'FLOATING' in floating()); check('mask is no head', 'slime_block' in con(f'data get entity {a.name_} equipment.head', .35))
 tp(a, 969.5, 78, -664.5); hold(a, 'stone_pickaxe'); a.dig(970, 80, -660, 1.9); time.sleep(.3); check('mining locked', amount(a, 'lapis_lazuli') == 1)

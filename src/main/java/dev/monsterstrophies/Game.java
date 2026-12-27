@@ -45,6 +45,8 @@ public final class Game {
         /** Match tick until which the team cannot mine or behead. */
         public long lockedUntil;
         public boolean out;
+        /** Match tick until which a trophy cannot be stolen from its pedestal. */
+        public final Map<Monster, Long> safeUntil = new EnumMap<>(Monster.class);
 
         Team(Monster monster) {
             this.monster = monster;
@@ -579,6 +581,7 @@ public final class Game {
     public void returned(Monster team, Monster trophy) {
         Team t = teams.get(team);
         t.returned.add(trophy);
+        t.safeUntil.put(trophy, tick + settings.safeSeconds() * 20L);
         // Further copies of it are of no use any more
         for (Player p : online(team)) for (ItemStack item : p.getInventory().getStorageContents()) if (Items.trophyOf(item) == trophy) item.setAmount(0);
         broadcast(Msg.t("trophy.returned", Msg.arg("team", team.team()), Msg.arg("monster", trophy.title())));
