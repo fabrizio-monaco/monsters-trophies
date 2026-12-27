@@ -7,7 +7,9 @@ set "SHA=4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80"
 set "JAVA=java"
 if defined JAVA_HOME if exist "%JAVA_HOME%\bin\java.exe" set "JAVA=%JAVA_HOME%\bin\java.exe"
 set "V=0"
-for /f "tokens=3" %%v in ('""%JAVA%" -version 2^>^&1" ^| findstr /i "version"') do for /f "delims=.-+ tokens=1" %%m in ("%%~v") do set "V=%%m"
+"%JAVA%" -version 2>java-version.tmp
+for /f "tokens=3" %%v in ('findstr /i "version" java-version.tmp') do for /f "delims=.-+ tokens=1" %%m in ("%%~v") do set "V=%%m"
+del java-version.tmp
 if %V% LSS 25 (
   echo Java 25 or newer is needed. Get it from https://adoptium.net
   pause
