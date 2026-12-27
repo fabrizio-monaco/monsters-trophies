@@ -99,6 +99,11 @@ public final class Ui {
             lines.add(Msg.live("side.time", "time", Msg.clock(game.tick() / 20)));
             if (game.settings.latePhase() && !game.late()) lines.add(Msg.live("side.late", "time", Msg.clock(game.settings.lateMinutes() * 60L - game.tick() / 20)));
             else if (game.late()) lines.add(Msg.t("side.late_now"));
+            if (game.settings.events()) {
+                Events.Kind now = game.events.now();
+                String time = Msg.clock((game.events.ticks() + 19) / 20);
+                lines.add(now == null ? Msg.live("side.event", "time", time) : Msg.t("event." + now.id()).append(Component.text(" " + time, NamedTextColor.WHITE)));
+            }
             if (game.settings.timeLimit() > 0) lines.add(Msg.live("side.limit", "time", Msg.clock(game.settings.timeLimit() * 60L - game.tick() / 20)));
         }
         lines.add(Component.empty());

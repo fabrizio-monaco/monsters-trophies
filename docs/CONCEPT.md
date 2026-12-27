@@ -169,3 +169,25 @@ Prices and timers live in `config.yml`, locations in code, and messages in `lang
 - Computer opponents take over free teams (`Bots`, `Bot`, `Paths`). They walk, bridge, steal and fight in the arena; they mine their real ores, earn nuggets over time in their arena and pay the same prices as players. Bots of different teams get into short skirmishes everywhere and then leave each other alone for a while. Except on the hard level they leave players alone who only gather resources. Matches with them are not counted in the statistics.
 - Computer players can fill up teams of people. They leave the mine to people of their team and wait with a theft until those are done mining. From the normal level on they buy a bow, arrows and their team's potion, on the hard level also the special item, at shop prices. Sticky Potions are only thrown at thieves.
 - After a match a board beside the winners' monster shows kills, deaths, thefts, returned trophies and stopped thieves of everyone.
+
+## 9. Fair play and events
+
+Unlike the changes above, these alter the original rules. `settings.chase` and `settings.events` switch the two larger parts off.
+
+**The chase (`chase`)**
+
+- Nobody loses anything when their head is stolen, so the owners no longer get an alarm title. The thief's team sees that it has a trophy, everyone else is offered a bounty. Only a theft that would decide the match gets a large title: match point.
+- Thieves lose the usual speed bonus, show up on the locator bar, and glow at match point. They cannot enter their mine, arena or shop.
+- A stopped thief drops the trophy where they last stood. It lies there for 25 seconds: rivals can take it, its owners can recover it for a reward. Throwing it to a team mate works, picking it up again oneself takes 5 seconds.
+- Logging out during a fight, or with a trophy, counts as a defeat or drops the trophy.
+
+**Always on**
+
+- The winner of a fight gets half of the resources the loser would have lost anyway. Pushing someone off a bridge counts as a kill.
+- Bridge blocks cannot be placed at gates, pedestals, jump pads, shops and on the tower. Before, a team could wall in the gate of an enemy's mine, which holds the diamonds needed for the only pickaxe that breaks the wall.
+- Nobody can attack or shoot while the glide pads make them invulnerable. Leaving mine or arena gives 3 seconds of protection.
+- Sticky Potion: 6 instead of 15 seconds, then 10 seconds of immunity. Sticky Ball: 60 % instead of full knockback resistance. The hidden bow has Punch II instead of V.
+- A team cannot steal a trophy it has already returned.
+- Rescue Feather (3 nuggets, one at the start): throws a falling player back up, 20 seconds cooldown. Computer players do not use it.
+
+**Events (`events`)**, about every 4 minutes in random order: supply crates at two opposite edges, so that each team has one equally close; gold rush; moon jump; bounty on a member of the leading team.

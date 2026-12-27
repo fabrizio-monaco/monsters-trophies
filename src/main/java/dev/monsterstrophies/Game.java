@@ -26,6 +26,7 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -70,6 +71,7 @@ public final class Game {
     private final Map<Monster, Team> teams = new EnumMap<>(Monster.class);
 
     public final Trophies trophies;
+    public final Events events = new Events(this);
     public final Resources resources;
     public final Ui ui;
     public final Lobby lobby;
@@ -294,6 +296,7 @@ public final class Game {
         resources.start();
         trophies.start();
         bots.start(helpers);
+        events.start();
         for (Player p : world.getPlayers()) {
             Fighter f = fighter(p);
             if (f == null) spectate(p);
@@ -316,6 +319,7 @@ public final class Game {
         p.getInventory().setBoots(armour.get(3));
         p.getInventory().setItem(0, Items.starterSword(p, m));
         p.getInventory().setItem(1, Items.starterPickaxe(p, m));
+        p.getInventory().setItem(2, Items.shop(p, m, ShopItem.RESCUE_FEATHER));
         p.getInventory().setHeldItemSlot(0);
         fightEffects(p);
         if (settings.startResistance()) p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 600, 4, true, false, true));
@@ -360,6 +364,7 @@ public final class Game {
         p.setFireTicks(0);
         p.setFallDistance(0);
         p.setGlowing(false);
+        p.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE).setBaseValue(0);
         p.setFoodLevel(20);
         p.setSaturation(0);
         p.setAbsorptionAmount(0);
@@ -371,6 +376,8 @@ public final class Game {
     public void finish(Monster winner) {
         if (phase != Phase.RUNNING) return;
         phase = Phase.ENDING;
+        events.stop();
+        trophies.drops.clear();
         this.winner = winner;
         endTicks = settings.resetSeconds() * 20;
         for (Fighter f : fighters.values()) {
@@ -433,6 +440,7 @@ public final class Game {
     }
 
     private void resetWorld() {
+        events.stop();
         style.clear();
         results.clear();
         bots.clear();
@@ -452,8 +460,16 @@ public final class Game {
         if (f != null && phase == Phase.RUNNING) {
             f.offlineSince = -1;
             ui.assign(p, f.team);
+            f.burdened = false;
             fightEffects(p);
             p.setGameMode(GameMode.ADVENTURE);
+            if (f.fled) Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!running() || !p.isOnline()) return;
+                f.fled = false;
+                f.respawned = true;
+                p.teleport(f.team.shop.spawn(world, f.team.shopYaw + 180));
+                p.setHealth(p.getAttribute(Attribute.MAX_HEALTH).getValue());
+            });
             broadcast(Msg.t("game.back", Msg.arg("player", Component.text(f.name, f.team.color))));
         } else if (phase == Phase.RUNNING || phase == Phase.ENDING) {
             ui.assign(p, null);
@@ -474,8 +490,67 @@ public final class Game {
         Fighter f = fighter(p);
         if (f != null && phase == Phase.RUNNING) {
             f.offlineSince = tick;
+            // Logging out must not save a trophy or somebody who is about to lose a fight
+            LivingEntity foe = foe(f);
+            if (settings.chase() && !p.isDead() && (foe != null || Trophies.carrying(p))) {
+                if (foe != null) {
+                    f.deaths++;
+                    f.fled = true;
+                    defeated(p, f, foe);
+                    broadcast(Msg.t("game.fled", Msg.arg("player", Component.text(f.name, f.team.color))));
+                } else trophies.dropAll(p, f);
+            }
             broadcast(Msg.t("game.gone", Msg.arg("player", Component.text(f.name, f.team.color)), Msg.arg("time", Msg.clock(settings.reconnectSeconds()))));
         }
+    }
+
+    /** Who is to blame if this player falls or leaves now, or null. */
+    LivingEntity foe(Fighter f) {
+        return f.foe != null && f.foe.isValid() && tick - f.foeAt < 160 && teamOf(f.foe) != null && teamOf(f.foe) != f.team ? f.foe : null;
+    }
+
+    /** What a player loses in a defeat, and what the winner gets out of it. */
+    void defeated(Player p, Fighter f, LivingEntity killer) {
+        boolean late = late(), thief = Trophies.carrying(p);
+        trophies.dropAll(p, f);
+        Map<Material, Integer> lost = new EnumMap<>(Material.class);
+        ItemStack[] items = p.getInventory().getStorageContents();
+        for (int i = 0; i < items.length; i++) if (items[i] != null && lost(items[i], late)) {
+            lost.merge(items[i].getType(), items[i].getAmount(), Integer::sum);
+            items[i] = null;
+        }
+        p.getInventory().setStorageContents(items);
+        ItemStack cursor = p.getItemOnCursor();
+        if (!cursor.isEmpty() && lost(cursor, late)) p.setItemOnCursor(null);
+        f.foe = null;
+        if (killer != null) spoils(killer, thief, lost);
+        events.collected(p, killer);
+    }
+
+    /** Half of what the loser carried, and a bounty for stopping a thief. */
+    void spoils(LivingEntity killer, boolean thief, Map<Material, Integer> lost) {
+        int bounty = thief && settings.chase() ? settings.bounty() : 0;
+        Bot bot = bots.of(killer);
+        for (ShopItem.Currency c : ShopItem.Currency.values()) {
+            int count = lost.getOrDefault(c.material, 0) * settings.lootPercent() / 100 + (c == ShopItem.Currency.NUGGET ? bounty : 0);
+            if (count <= 0) continue;
+            if (bot != null) bot.receive(c, count);
+            else if (killer instanceof Player p) {
+                give(p, ItemStack.of(c.material, Math.min(count, 64)));
+                p.sendMessage(Msg.t(c == ShopItem.Currency.NUGGET && bounty > 0 ? "game.loot_thief" : "game.loot", Msg.arg("count", count), Msg.arg("icon", Msg.icon(c.material))));
+            }
+        }
+    }
+
+    private boolean lost(ItemStack item, boolean late) {
+        if (Items.trophyOf(item) != null) return true;
+        String id = Items.id(item);
+        if (id.equals(ShopItem.BEHEADER.id())) return settings.loseBeheader();
+        if (late) return false;
+        return id.equals(ShopItem.BRIDGE.id()) || id.equals(ShopItem.RESCUE_FEATHER.id()) || switch (item.getType()) {
+            case GOLD_NUGGET, EMERALD, DIAMOND, LAPIS_LAZULI, ARROW -> true;
+            default -> false;
+        };
     }
 
     /** Removes a player from the match for good. */
@@ -504,6 +579,8 @@ public final class Game {
     public void returned(Monster team, Monster trophy) {
         Team t = teams.get(team);
         t.returned.add(trophy);
+        // Further copies of it are of no use any more
+        for (Player p : online(team)) for (ItemStack item : p.getInventory().getStorageContents()) if (Items.trophyOf(item) == trophy) item.setAmount(0);
         broadcast(Msg.t("trophy.returned", Msg.arg("team", team.team()), Msg.arg("monster", trophy.title())));
         for (Player victim : online(trophy)) {
             give(victim, ItemStack.of(Material.GOLD_NUGGET, settings.comebackNuggets()));
@@ -535,6 +612,7 @@ public final class Game {
                 resources.tick();
                 trophies.tick();
                 style.tick();
+                events.tick();
                 bots.tick();
                 if (phase != Phase.RUNNING) return;
                 fighters.values().stream().filter(f -> f.offlineSince >= 0 && tick - f.offlineSince > settings.reconnectSeconds() * 20L).toList().forEach(this::drop);

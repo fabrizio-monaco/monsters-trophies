@@ -98,6 +98,11 @@ public final class Resources {
         mined.values().forEach(m -> m.at = Math.min(m.at, latest));
     }
 
+    /** All ores are back at once. */
+    void ripen() {
+        mined.values().forEach(m -> m.at = game.tick());
+    }
+
     public void tick() {
         long now = game.tick();
         mined.entrySet().removeIf(e -> {
@@ -170,7 +175,7 @@ public final class Resources {
             case Witch w -> 5;
             case PigZombie z -> 3;
             default -> 1;
-        };
+        } * (game.events.goldRush() ? 2 : 1);
         Game.give(killer, ItemStack.of(Material.GOLD_NUGGET, nuggets));
         if (mob instanceof Skeleton) Game.give(killer, ItemStack.of(Material.ARROW));
         if (mob instanceof Witch) Game.give(killer, ItemStack.of(Material.EMERALD));

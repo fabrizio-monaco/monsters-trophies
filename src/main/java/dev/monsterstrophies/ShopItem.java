@@ -25,6 +25,8 @@ public enum ShopItem {
     BOOKSHELF(Category.TOOLS, Currency.LAPIS, Material.BOOKSHELF),
     BEHEADER(Category.RAID, Currency.DIAMOND, Material.DIAMOND_AXE),
     BRIDGE(Category.RAID, Currency.NUGGET, Material.LAPIS_BLOCK),
+    /** Only sold by the merchant, there is no sign for it on the original map. */
+    RESCUE_FEATHER(Category.RAID, Currency.NUGGET, Material.FEATHER),
     STICKY_BALL(Category.RAID, Currency.EMERALD, Material.SLIME_BALL, Monster.SLIME),
     STICKY_POTION(Category.RAID, Currency.EMERALD, Material.SPLASH_POTION, Monster.SLIME),
     SPIDER_LEGS(Category.RAID, Currency.EMERALD, Material.SPIDER_EYE, Monster.CAVE_SPIDER),

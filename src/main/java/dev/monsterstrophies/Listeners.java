@@ -131,6 +131,11 @@ public final class Listeners implements Listener {
         String id = Items.id(e.getItemInHand());
         boolean allowed = game.running() && game.fighter(p) != null && (id.equals(ShopItem.BRIDGE.id())
             || id.equals(ShopItem.BOOKSHELF.id()) && e.getBlockPlaced().getRelative(0, -1, 0).getType() == Items.SHELF_SLOT);
+        Pos spot = Pos.of(e.getBlockPlaced());
+        if (allowed && id.equals(ShopItem.BRIDGE.id()) && Layout.keepFree(spot)) {
+            p.sendActionBar(Msg.t("game.keep_free"));
+            allowed = false;
+        }
         if (!allowed) {
             e.setCancelled(true);
             return;
@@ -148,6 +153,15 @@ public final class Listeners implements Listener {
         if (id.startsWith("tool:")) {
             e.setCancelled(true);
             if (e.getHand() == EquipmentSlot.HAND && e.getAction() != Action.PHYSICAL) tool(p, id.substring(5));
+            return;
+        }
+        // Not even drawing the bow, which would cost an arrow
+        if (item != null && item.getType() == Material.BOW && e.getAction().isRightClick() && Combat.gliding(p)) e.setUseItemInHand(Event.Result.DENY);
+        if (id.equals(ShopItem.RESCUE_FEATHER.id())) {
+            if (e.getAction().isRightClick()) {
+                e.setCancelled(true);
+                if (e.getHand() == EquipmentSlot.HAND && game.running() && game.fighter(p) != null) Rescue.use(game, p, game.fighter(p), item);
+            }
             return;
         }
         Block block = e.getClickedBlock();
@@ -272,6 +286,12 @@ public final class Listeners implements Listener {
         if (!here(e.getPlayer()) || builder(e.getPlayer())) return;
         ItemStack item = e.getItemDrop().getItemStack();
         if (!game.running() || game.fighter(e.getPlayer()) == null || Items.id(item).equals("helmet")) e.setCancelled(true);
+        else if (game.settings.chase() && Items.trophyOf(item) instanceof Monster m) {
+            // Passing it on is fine, hiding it is not
+            Fighter f = game.fighter(e.getPlayer());
+            e.getItemDrop().remove();
+            game.trophies.drop(m, f.ground != null ? f.ground : e.getPlayer().getLocation(), f.id);
+        }
     }
 
     // ---- death -----------------------------------------------------------------------------
@@ -292,18 +312,17 @@ public final class Listeners implements Listener {
         game.style.cry(p, f.team, "death");
 
         boolean thief = Trophies.carrying(p);
-        if (thief && game.bots.of(e.getDamageSource().getCausingEntity()) instanceof Bot hunter) hunter.stopped++;
-        if (game.bots.of(e.getDamageSource().getCausingEntity()) instanceof Bot hunter) hunter.kills++;
-        boolean late = game.late();
-        ItemStack[] items = p.getInventory().getStorageContents();
-        for (int i = 0; i < items.length; i++) if (items[i] != null && lost(items[i], late)) items[i] = null;
-        p.getInventory().setStorageContents(items);
-        ItemStack cursor = p.getItemOnCursor();
-        if (!cursor.isEmpty() && lost(cursor, late)) p.setItemOnCursor(null);
+        // Whoever pushed somebody off a bridge gets the credit as well
+        LivingEntity foe = e.getDamageSource().getCausingEntity() instanceof LivingEntity direct && game.teamOf(direct) != null && direct != p ? direct : game.foe(f);
+        if (game.bots.of(foe) instanceof Bot hunter) {
+            hunter.kills++;
+            if (thief) hunter.stopped++;
+        }
+        game.defeated(p, f, foe);
 
         Component name = Component.text(p.getName(), f.team.color);
-        Player killer = p.getKiller();
-        Fighter k = killer == null || killer == p ? null : game.fighter(killer);
+        Player killer = foe instanceof Player other ? other : null;
+        Fighter k = killer == null ? null : game.fighter(killer);
         if (k != null && k.team != f.team) {
             k.kills++;
             if (thief) k.stopped++;
@@ -311,21 +330,10 @@ public final class Listeners implements Listener {
             Game.sound(killer, "entity.arrow.hit_player", 0.8f, 0.8f);
             killer.sendActionBar(Msg.t("game.kill_reward", Msg.arg("count", game.settings.killLevels())));
             e.deathMessage(Msg.t("game.killed", Msg.arg("player", name), Msg.arg("killer", Component.text(k.name, k.team.color))));
-        } else if (game.bots.of(e.getDamageSource().getCausingEntity()) instanceof Bot bot) {
+        } else if (game.bots.of(foe) instanceof Bot bot) {
             e.deathMessage(Msg.t("game.killed", Msg.arg("player", name), Msg.arg("killer", Component.text(bot.name, bot.team.color))));
         } else if (p.getLocation().getY() < 45) e.deathMessage(Msg.t("game.fell", Msg.arg("player", name)));
         else e.deathMessage(Msg.t("game.died", Msg.arg("player", name)));
-    }
-
-    private boolean lost(ItemStack item, boolean late) {
-        if (Items.trophyOf(item) != null) return true;
-        String id = Items.id(item);
-        if (id.equals(ShopItem.BEHEADER.id())) return game.settings.loseBeheader();
-        if (late) return false;
-        return id.equals(ShopItem.BRIDGE.id()) || switch (item.getType()) {
-            case GOLD_NUGGET, EMERALD, DIAMOND, LAPIS_LAZULI, ARROW -> true;
-            default -> false;
-        };
     }
 
     @EventHandler

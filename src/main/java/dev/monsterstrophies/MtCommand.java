@@ -26,6 +26,7 @@ public final class MtCommand {
             .then(bots(game, dialogs))
             .then(admin("settings").executes(player(dialogs::settings)))
             .then(admin("start").executes(c -> answer(c.getSource(), game.start())))
+            .then(event(game))
             .then(admin("stop").executes(c -> {
                 game.toLobby();
                 return answer(c.getSource(), true);
@@ -35,6 +36,13 @@ public final class MtCommand {
                 return answer(c.getSource(), true);
             })))
             .build();
+    }
+
+    /** Starts one of the events right away. */
+    private static LiteralArgumentBuilder<CommandSourceStack> event(Game game) {
+        var event = admin("event");
+        for (Events.Kind kind : Events.Kind.values()) event.then(Commands.literal(kind.id()).executes(c -> answer(c.getSource(), game.running() && game.events.begin(kind))));
+        return event;
     }
 
     /** /mt bots [teams] [level] [players per team] [solo]: own team is filled up unless "solo" is given */

@@ -167,7 +167,7 @@ public final class Items {
             }
             case STICKY_BALL -> {
                 enchant(item, Enchantment.SHARPNESS, 2);
-                attribute(item, Attribute.KNOCKBACK_RESISTANCE, 1, AttributeModifier.Operation.ADD_NUMBER);
+                attribute(item, Attribute.KNOCKBACK_RESISTANCE, 0.6, AttributeModifier.Operation.ADD_NUMBER);
             }
             case SPIDER_LEGS -> {
                 item.unsetData(DataComponentTypes.FOOD);
@@ -177,7 +177,7 @@ public final class Items {
             }
             case FLAMING_ROD -> enchant(item, Enchantment.FIRE_ASPECT, 3);
             case DRAGON_STAFF -> enchant(item, Enchantment.KNOCKBACK, 2);
-            case STICKY_POTION -> potion(item, team, effect(PotionEffectType.SLOWNESS, 15, 6), effect(PotionEffectType.WEAKNESS, 15, 6), effect(PotionEffectType.RESISTANCE, 15, 4));
+            case STICKY_POTION -> potion(item, team, effect(PotionEffectType.SLOWNESS, 6, 6), effect(PotionEffectType.WEAKNESS, 6, 6), effect(PotionEffectType.RESISTANCE, 6, 4));
             case SPIDER_POISON -> potion(item, team, effect(PotionEffectType.POISON, 10, 1));
             case FLAMING_WALL -> potion(item, team, effect(PotionEffectType.RESISTANCE, 20, 1), effect(PotionEffectType.FIRE_RESISTANCE, 20, 0));
             case DRAGON_CHEER -> potion(item, team, effect(PotionEffectType.STRENGTH, 15, 1));
@@ -185,7 +185,7 @@ public final class Items {
         }
         if (type.only != null || type == ShopItem.BEHEADER) {
             name(p, item, Msg.t("item." + type.id()).color(type.only == null ? NamedTextColor.RED : type.only.color));
-        } else if (type == ShopItem.BRIDGE || type == ShopItem.INFINITY_BOW) {
+        } else if (type == ShopItem.BRIDGE || type == ShopItem.INFINITY_BOW || type == ShopItem.RESCUE_FEATHER) {
             name(p, item, Msg.t("item." + type.id()).color(NamedTextColor.WHITE));
         }
         if (type.category == ShopItem.Category.RAID) lore(p, item, Msg.t("item." + type.id() + ".lore"));
@@ -195,7 +195,7 @@ public final class Items {
     /** A team potion for computer players, with the same effects as the one in the shop. */
     static ItemStack brew(ShopItem type, Monster team) {
         ItemStack item = ItemStack.of(type.material);
-        if (type == ShopItem.STICKY_POTION) potion(item, team, effect(PotionEffectType.SLOWNESS, 15, 6), effect(PotionEffectType.WEAKNESS, 15, 6), effect(PotionEffectType.RESISTANCE, 15, 4));
+        if (type == ShopItem.STICKY_POTION) potion(item, team, effect(PotionEffectType.SLOWNESS, 6, 6), effect(PotionEffectType.WEAKNESS, 6, 6), effect(PotionEffectType.RESISTANCE, 6, 4));
         else potion(item, team, effect(PotionEffectType.POISON, 10, 1));
         return tag(item, type.id());
     }

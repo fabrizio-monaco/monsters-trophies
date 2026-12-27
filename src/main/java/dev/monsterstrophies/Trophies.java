@@ -1,6 +1,7 @@
 package dev.monsterstrophies;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -30,9 +31,11 @@ public final class Trophies {
     private final Map<Monster, Long> missing = new EnumMap<>(Monster.class);
     private ItemDisplay guardianSeat;
     private final CarriedTrophies carried = new CarriedTrophies();
+    final Drops drops;
 
     public Trophies(Game game) {
         this.game = game;
+        this.drops = new Drops(game);
     }
 
     public void placeAll() {
@@ -78,6 +81,7 @@ public final class Trophies {
 
     public void stop() {
         carried.clear();
+        drops.clear();
         missing.clear();
         if (guardianSeat != null) {
             guardianSeat.getPassengers().forEach(e -> e.remove());
@@ -96,9 +100,14 @@ public final class Trophies {
             p.sendActionBar(Msg.t("trophy.locked", Msg.arg("time", Msg.clock(game.lockTicks(f.team) / 20))));
             return;
         }
+        if (!wants(f.team, m)) {
+            p.sendActionBar(Msg.t("trophy.already"));
+            return;
+        }
         beheader.subtract();
         f.stolen++;
-        Game.give(p, Items.trophy(p, m));
+        f.protectedUntil = 0;
+        hand(p, m);
         take(f.team, Component.text(p.getName(), f.team.color), p.getEyeLocation(), m);
         Game.sound(p, "entity.item.break", 1, 1);
     }
@@ -111,9 +120,9 @@ public final class Trophies {
         game.team(team).lockedUntil = game.tick() + lock;
         for (Player mate : game.online(team)) applyLock(mate, team);
 
-        game.broadcast(Msg.t("trophy.stolen", Msg.arg("monster", m.title()), Msg.arg("player", thief)));
+        carries(team, m, thief, "trophy.stolen");
         game.bots.robbed(m);
-        for (Player victim : game.online(m)) Game.title(victim, Msg.t("trophy.alert"), Msg.t("trophy.alert_sub", Msg.arg("player", thief)), 100, 2500, 500);
+        for (Player owner : game.online(m)) owner.sendMessage(Msg.t(game.settings.chase() ? "trophy.yours" : "trophy.yours_classic", Msg.arg("time", Msg.clock(game.settings.trophySeconds())), Msg.arg("count", game.settings.bounty())));
         String cry = switch (m) {
             case SLIME -> "entity.slime.attack";
             case CAVE_SPIDER -> "entity.spider.ambient";
@@ -125,6 +134,107 @@ public final class Trophies {
         game.world.spawnParticle(Particle.TRAIL, from, 60, 0.4, 0.4, 0.4, 0, new Particle.Trail(eyes, m.bukkitColor(), 25));
         game.world.spawnParticle(Particle.FLASH, from, 1, m.bukkitColor());
         game.ui.refresh();
+    }
+
+    /** Whether this trophy still brings the team closer to victory. */
+    boolean wants(Monster team, Monster m) {
+        return game.required(team).contains(m) && !game.team(team).returned.contains(m);
+    }
+
+    /** Puts a trophy into the inventory even if it is full. */
+    void hand(Player p, Monster m) {
+        ItemStack trophy = Items.trophy(p, m);
+        if (p.getInventory().firstEmpty() >= 0) {
+            p.getInventory().addItem(trophy);
+            return;
+        }
+        int slot = 8;
+        while (slot > 0 && trophyOf(p.getInventory().getItem(slot))) slot--;
+        ItemStack old = p.getInventory().getItem(slot);
+        p.getInventory().setItem(slot, trophy);
+        if (old != null) p.getWorld().dropItem(p.getLocation(), old);
+    }
+
+    private static boolean trophyOf(ItemStack item) {
+        return Items.trophyOf(item) != null;
+    }
+
+    /** Tells everyone who has a trophy now, and what that means for them. */
+    void carries(Monster team, Monster m, Component thief, String key) {
+        game.broadcast(Msg.t(key, Msg.arg("monster", m.title()), Msg.arg("player", thief)));
+        java.util.Set<Monster> open = java.util.EnumSet.copyOf(game.required(team));
+        open.removeAll(game.team(team).returned);
+        boolean last = open.size() == 1 && open.contains(m);
+        for (Player p : game.world.getPlayers()) {
+            Monster own = game.teamOf(p);
+            if (own == null) continue;
+            if (own == team) Game.title(p, Component.empty(), Msg.t("trophy.ours", Msg.arg("monster", m.title())), 100, 2200, 500);
+            else if (last) {
+                Game.title(p, Msg.t("trophy.last"), Msg.t("trophy.last_sub", Msg.arg("player", thief)), 100, 3500, 700);
+                Game.sound(p, "entity.wither.spawn", 0.5f, 1.3f);
+            } else if (game.settings.chase()) p.sendActionBar(Msg.t("trophy.chase", Msg.arg("player", thief), Msg.arg("count", game.settings.bounty())));
+        }
+    }
+
+    /** True while bringing home what this team carries would win the match. */
+    private boolean decisive(Monster team, java.util.Collection<Monster> trophies) {
+        java.util.Set<Monster> open = java.util.EnumSet.copyOf(game.required(team));
+        open.removeAll(game.team(team).returned);
+        return open.size() == 1 && trophies.containsAll(open);
+    }
+
+    /** The thief was stopped here. */
+    void drop(Monster m, org.bukkit.Location ground, java.util.UUID by) {
+        if (game.settings.chase() && ground != null && game.running()) drops.add(m, ground, by);
+    }
+
+    /** Takes every trophy from a player and leaves it on the ground. */
+    void dropAll(Player p, Fighter f) {
+        for (ItemStack item : p.getInventory().getContents()) {
+            Monster m = Items.trophyOf(item);
+            if (m == null) continue;
+            item.setAmount(0);
+            drop(m, f.ground, f.id);
+        }
+        Monster held = Items.trophyOf(p.getItemOnCursor());
+        if (held != null) {
+            p.setItemOnCursor(null);
+            drop(held, f.ground, f.id);
+        }
+    }
+
+    /** The owners recovered it: it is on the tower again at once. */
+    void back(Monster m) {
+        if (missing.containsKey(m)) missing.put(m, game.tick());
+    }
+
+    /** Thieves lose the speed everyone else has, and everyone sees them on the locator bar. */
+    private void burden() {
+        for (Fighter f : game.fighters()) {
+            Player p = f.player();
+            if (p == null || p.isDead()) continue;
+            List<Monster> list = new java.util.ArrayList<>();
+            for (ItemStack item : p.getInventory().getStorageContents()) if (Items.trophyOf(item) instanceof Monster m) list.add(m);
+            boolean carrying = !list.isEmpty() && game.settings.chase();
+            if (carrying != f.burdened) {
+                f.burdened = carrying;
+                if (carrying) p.removePotionEffect(PotionEffectType.SPEED);
+                else game.fightEffects(p);
+                transmit(p, carrying);
+            }
+            p.setGlowing(carrying && decisive(f.team, list) || game.events.hunted(p));
+        }
+        for (Bot b : game.bots.all()) if (b.alive()) {
+            boolean carrying = b.carrying != null && game.settings.chase();
+            transmit(b.body, carrying);
+            b.body.setGlowing(carrying && decisive(b.team, List.of(b.carrying)) || game.events.hunted(b.body));
+        }
+    }
+
+    private static void transmit(org.bukkit.entity.LivingEntity e, boolean on) {
+        var range = e.getAttribute(org.bukkit.attribute.Attribute.WAYPOINT_TRANSMIT_RANGE);
+        double value = on ? 500 : 0;
+        if (range != null && range.getBaseValue() != value) range.setBaseValue(value);
     }
 
     /** Shows the mining lock with the original's mining fatigue. */
@@ -178,6 +288,8 @@ public final class Trophies {
             if (carrying && game.tick() % 300 == 0) p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 40, 0, true, false, false));
         }
         if (game.tick() % 2 == 0) carried.show(game);
+        if (game.tick() % 5 == 0) burden();
+        drops.tick();
     }
 
     public void hideCarried() {

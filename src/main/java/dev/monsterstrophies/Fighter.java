@@ -22,6 +22,14 @@ public final class Fighter {
     public boolean respawned;
     public long protectedUntil;
     public long regenAt;
+    /** Last safe place, where a trophy stays behind if its thief falls. */
+    public org.bukkit.Location ground;
+    /** Who hit this player last, and when. */
+    public org.bukkit.entity.LivingEntity foe;
+    public long foeAt;
+    /** Left the match in the middle of a fight. */
+    public boolean fled;
+    public boolean burdened;
 
     public Fighter(Player player, Monster team) {
         this.id = player.getUniqueId();

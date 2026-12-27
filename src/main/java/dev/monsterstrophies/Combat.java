@@ -17,8 +17,11 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.potion.PotionEffectType;
 
 /** Combat as it felt in 1.8: no cooldown, no sweeping, no off-hand, slow regeneration. */
 public final class Combat implements Listener {
@@ -81,6 +84,13 @@ public final class Combat implements Listener {
                 e.setCancelled(true);
                 return;
             }
+        }
+        if (e.getEntity() instanceof Player || game.bots.of(e.getEntity()) != null) {
+            // The glide pads make invulnerable, so nobody may fight from there
+            if (gliding(attacker) && e.getEntity() != attacker) {
+                e.setCancelled(true);
+                return;
+            }
             a.protectedUntil = 0;
         }
         if (e.getDamager() == attacker) {
@@ -88,6 +98,22 @@ public final class Combat implements Listener {
             int sharpness = attacker.getInventory().getItemInMainHand().getEnchantmentLevel(Enchantment.SHARPNESS);
             if (sharpness > 0) e.setDamage(e.getDamage() + 1.25 * sharpness - (0.5 * sharpness + 0.5));
         }
+    }
+
+    /** On a glide pad or just off it. */
+    static boolean gliding(Player p) {
+        var weak = p.getPotionEffect(PotionEffectType.WEAKNESS);
+        return weak != null && weak.getAmplifier() >= 10;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onLaunch(ProjectileLaunchEvent e) {
+        if (e.getEntity().getWorld() == game.world && e.getEntity().getShooter() instanceof Player p && gliding(p)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onShoot(EntityShootBowEvent e) {
+        if (e.getEntity().getWorld() == game.world && e.getEntity() instanceof Player p && gliding(p)) e.setCancelled(true);
     }
 
     private final java.util.Map<java.util.UUID, Long> stunnedUntil = new java.util.HashMap<>();
@@ -106,12 +132,18 @@ public final class Combat implements Listener {
                 continue;
             }
             if (!sticky) continue;
+            // Nobody can be kept paralysed by one potion after the other
+            long freed = stunnedUntil.getOrDefault(p.getUniqueId(), 0L);
+            if (game.tick() < freed + 200 && freed <= game.tick() + 120) {
+                e.setIntensity(p, 0);
+                continue;
+            }
             // The original potion also made jumping impossible
             var jump = p.getAttribute(Attribute.JUMP_STRENGTH);
             jump.removeModifier(STUN);
             AttributeModifier stun = new AttributeModifier(STUN, -1, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
             jump.addTransientModifier(stun);
-            long ticks = Math.max(1, Math.round(300 * e.getIntensity(p)));
+            long ticks = Math.max(1, Math.round(120 * e.getIntensity(p)));
             long until = game.tick() + ticks;
             stunnedUntil.merge(p.getUniqueId(), until, Math::max);
             Bukkit.getScheduler().runTaskLater(game.plugin, () -> {
@@ -126,6 +158,10 @@ public final class Combat implements Listener {
         if (!(e.getEntity() instanceof Player p) || p.getWorld() != game.world || e.getFinalDamage() <= 0) return;
         Fighter f = game.fighter(p);
         if (f != null && e.getFinalDamage() < p.getHealth()) game.style.cry(p, f.team, "hurt");
+        if (f != null && e.getDamageSource().getCausingEntity() instanceof LivingEntity enemy && game.teamOf(enemy) != null && game.teamOf(enemy) != f.team) {
+            f.foe = enemy;
+            f.foeAt = game.tick();
+        }
         // Computer team mates help whoever is under attack
         if (f != null && e.getDamageSource().getCausingEntity() instanceof LivingEntity enemy && game.teamOf(enemy) != null && game.teamOf(enemy) != f.team) game.bots.provoke(f.team, enemy);
     }

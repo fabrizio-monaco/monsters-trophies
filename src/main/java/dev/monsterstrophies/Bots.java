@@ -170,6 +170,7 @@ public final class Bots implements Listener {
     }
 
     Bot of(Entity e) {
+        if (e == null) return null;
         for (Bot b : bots) if (b.body == e) return b;
         return null;
     }
@@ -255,7 +256,7 @@ public final class Bots implements Listener {
             Bot b = of(hit);
             if (b == null) continue;
             if (b.team == game.teamOf(thrower)) e.setIntensity(hit, 0);
-            else if (Items.id(e.getPotion().getItem()).equals(ShopItem.STICKY_POTION.id())) b.stun((int) Math.round(300 * e.getIntensity(hit)));
+            else if (Items.id(e.getPotion().getItem()).equals(ShopItem.STICKY_POTION.id())) b.stun((int) Math.round(120 * e.getIntensity(hit)));
         }
     }
 
@@ -266,10 +267,13 @@ public final class Bots implements Listener {
         e.getDrops().clear();
         e.setDroppedExp(0);
         Bot rival = of(e.getDamageSource().getCausingEntity());
+        if (rival == null && e.getEntity().getKiller() == null) rival = of(b.foe());
         Fighter killer = e.getEntity().getKiller() == null ? null : game.fighter(e.getEntity().getKiller());
         if (rival != null) rival.kills++;
         if (b.carrying != null && rival != null) rival.stopped++;
         else if (b.carrying != null && killer != null) killer.stopped++;
+        LivingEntity winner = rival != null ? rival.body : e.getEntity().getKiller();
+        b.lose(winner);
         b.died(e.getEntity().getKiller(), rival);
     }
 }

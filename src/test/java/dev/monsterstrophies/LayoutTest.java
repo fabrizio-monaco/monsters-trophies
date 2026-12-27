@@ -42,7 +42,7 @@ class LayoutTest {
     @Test
     void shopSignsCoverEveryItem() {
         assertEquals(4 * 23 + 1, Layout.SHOP_SIGNS.size());
-        assertEquals(EnumSet.allOf(ShopItem.class), EnumSet.copyOf(Layout.SHOP_SIGNS.values()));
+        assertEquals(EnumSet.complementOf(EnumSet.of(ShopItem.RESCUE_FEATHER)), EnumSet.copyOf(Layout.SHOP_SIGNS.values()));
     }
 
     @Test

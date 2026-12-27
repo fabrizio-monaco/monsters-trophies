@@ -98,6 +98,11 @@ final class Bot {
     private int loose;
     private int falling;
     private int stunned;
+    private long stunAgain;
+    private Location ground;
+    private LivingEntity foe;
+    private long foeAt;
+    private Location ignored;
     private int failures;
     private long thinkAt;
 
@@ -237,7 +242,45 @@ final class Bot {
         body.teleport(at);
     }
 
+    LivingEntity foe() {
+        return age - foeAt < 160 ? foe : null;
+    }
+
+    /** Picks up a trophy that somebody else had to leave behind. */
+    void grab(Monster trophy) {
+        carrying = trophy;
+        inside = false;
+        begin(Plan.RETURN);
+    }
+
+    /** What is in a supply crate. */
+    void present() {
+        diamonds++;
+        emeralds++;
+        nuggets += 8;
+        thinkAt = age + 10;
+    }
+
+    void receive(ShopItem.Currency c, int count) {
+        switch (c) {
+            case NUGGET -> nuggets += count;
+            case DIAMOND -> diamonds += count;
+            case EMERALD -> emeralds += count;
+            default -> { }
+        }
+    }
+
+    /** The winner of the fight gets the same share as from a player. */
+    void lose(LivingEntity winner) {
+        if (carrying != null) game.trophies.drop(carrying, ground, body.getUniqueId());
+        if (winner != null) game.spoils(winner, carrying != null, game.late() ? java.util.Map.of()
+            : java.util.Map.of(Material.GOLD_NUGGET, nuggets, Material.DIAMOND, diamonds, Material.EMERALD, emeralds));
+        game.events.collected(body, winner);
+    }
+
     void attacked(LivingEntity attacker) {
+        foe = attacker;
+        foeAt = age;
         if (carrying != null || inside) return;
         if (enemy != attacker) {
             readyAt = age + level.reaction / 2;
@@ -266,6 +309,8 @@ final class Bot {
     }
 
     void stun(int ticks) {
+        if (age < stunAgain) return;
+        stunAgain = age + ticks + 200;
         stunned = Math.max(stunned, ticks);
     }
 
@@ -325,6 +370,7 @@ final class Bot {
             return;
         }
         falling = 0;
+        if (arc == 0) ground = body.getLocation();
         if (fight()) return;
         if (moving()) {
             move();
@@ -353,12 +399,30 @@ final class Bot {
             if (reach(team.base, 4)) thinkAt = age + 20;
             return;
         }
+        if (tempted()) return;
         switch (plan) {
             case FARM -> farm();
             case SHOP -> shop();
             case RAID -> raid();
             case RETURN -> bringHome();
         }
+    }
+
+    /** Trophies on the ground and supply crates are worth a detour, but not for the whole team. */
+    private boolean tempted() {
+        if (inside || carrying != null || plan == Plan.SHOP && step > 0 || plan == Plan.RAID && step > 0) return false;
+        Location at = body.getLocation(), prize = game.trophies.drops.near(team, at, 40);
+        if (prize == null && number == 0) prize = game.events.crateNear(at, 75);
+        if (prize == null || prize.equals(ignored)) return false;
+        Pos target = bots.paths.ground(prize.toVector());
+        List<Pos> found = target == null ? null : path(target, p -> near(p, target, 0.9), 12_000);
+        if (found == null) {
+            ignored = prize;
+            return false;
+        }
+        if (found.size() > 1) follow(found);
+        else thinkAt = age + 5;
+        return true;
     }
 
     private boolean needsDiamonds() {
@@ -471,7 +535,7 @@ final class Bot {
         hold(sword());
         // Several team members share the monsters of one arena
         if (game.tick() >= earnAt) {
-            nuggets++;
+            nuggets += game.events.goldRush() ? 2 : 1;
             earnAt = game.tick() + level.nugget * (1L + bots.perTeam()) / 2;
         }
         if (game.tick() >= until || nuggets >= 36) {
@@ -711,7 +775,7 @@ final class Bot {
     /** People who only pass by to gather resources are left alone below the hard level. Bots fight each other everywhere. */
     private double rated(LivingEntity e, boolean thief) {
         double d = e.getLocation().distance(body.getLocation());
-        boolean grudge = bots.grudge(team, e);
+        boolean grudge = bots.grudge(team, e) || game.events.hunted(e);
         if (!thief && !grudge && !(level.aggressive && e instanceof Player) && !contested(e.getLocation()) && !(bots.of(e) instanceof Bot b && age >= truceUntil && age >= b.truceUntil)) return Double.MAX_VALUE;
         if (d > (carrying != null || fleeing() ? 4 : level.sight * (thief ? 2 : 1)) || d > 3 && !body.hasLineOfSight(e)) return Double.MAX_VALUE;
         if (enemy != e && !(grudge && d < 4) && bots.hunters(e, this) >= (skirmish(e) ? 1 : level.hunters + (thief ? 1 : 0))) return Double.MAX_VALUE;
@@ -1024,6 +1088,8 @@ final class Bot {
         progress = 0;
         arc = 0;
         double boost = special && team == Monster.CAVE_SPIDER && (carrying != null || fleeing()) ? 1.3 : 1;
+        // Thieves are slower, like among players
+        if (carrying != null && game.settings.chase()) boost *= 0.87;
         double speed = boost * level.speed * (0.94 + random.nextDouble() * 0.12);
         if (enemy != null && fleeing() == false && carrying == null && body.getLocation().distanceSquared(enemy.getLocation()) < 9) speed *= 0.7;
         if (body.getPotionEffect(PotionEffectType.SLOWNESS) != null) speed *= 0.5;

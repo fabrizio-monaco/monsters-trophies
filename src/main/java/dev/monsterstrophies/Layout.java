@@ -131,5 +131,21 @@ public final class Layout {
         SHOP_SIGNS.put(new Pos(x, 74, consumableZ), consumable);
     }
 
+    /** Places nobody may block with bridge blocks: ways in and out, pedestals, pads and the whole tower. */
+    static boolean keepFree(Pos p) {
+        if (p.y() >= 95 && Math.hypot(p.x() - TOWER.x(), p.z() - TOWER.z()) < 60) return true;
+        for (Pos pad : PADS.keySet()) if (close(p, pad, 3) && p.y() >= pad.y() - 1 && p.y() < pad.y() + 12) return true;
+        for (Monster m : Monster.values()) {
+            if (close(p, m.base, 9) && Math.abs(p.y() - m.base.y()) < 12 || close(p, m.shop, 14) && p.y() < 80 && p.y() > 60) return true;
+            for (Monster.Gate g : List.of(m.mine, m.arenaGate)) for (Pos spot : List.of(g.entrance(), g.inside(), g.backPlate(), g.backTarget()))
+                if (close(p, spot, 4) && Math.abs(p.y() - spot.y()) < 7) return true;
+        }
+        return false;
+    }
+
+    private static boolean close(Pos a, Pos b, int range) {
+        return Math.abs(a.x() - b.x()) <= range && Math.abs(a.z() - b.z()) <= range;
+    }
+
     private Layout() {}
 }

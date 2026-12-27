@@ -15,7 +15,7 @@ import org.bukkit.inventory.ItemStack;
 public final class Shop {
 
     public static int price(Game game, ShopItem item) {
-        return game.plugin.getConfig().getInt("prices." + item.id(), 1);
+        return game.plugin.getConfig().getInt("prices." + item.id());
     }
 
     public static int count(Player p, ShopItem.Currency currency) {
@@ -101,7 +101,7 @@ public final class Shop {
         ItemStack gift;
         if (pos.equals(new Pos(1043, 119, -629))) {
             gift = Items.name(p, ItemStack.of(Material.BOW), Msg.t("egg.fillip").color(NamedTextColor.DARK_RED));
-            gift.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PUNCH, 5);
+            gift.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PUNCH, 2);
             gift.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.FLAME, 1);
             gift.setData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE, 375);
         } else if (pos.equals(new Pos(1060, 124, -646))) {

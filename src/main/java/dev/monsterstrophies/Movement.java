@@ -24,6 +24,7 @@ public final class Movement {
             Player p = f.player();
             if (p == null || p.isDead() || p.getGameMode() != GameMode.ADVENTURE) continue;
             Location at = p.getLocation();
+            if (p.isOnGround() && !at.clone().subtract(0, 0.2, 0).getBlock().isPassable()) f.ground = at;
             if (gates(p, f, at) || shop(p, f, at)) continue;
             pads(p, at);
         }
@@ -32,6 +33,7 @@ public final class Movement {
     private boolean gates(Player p, Fighter f, Location at) {
         for (Monster m : Monster.values()) for (Monster.Gate gate : java.util.List.of(m.mine, m.arenaGate)) {
             if (near(gate.entrance(), at)) {
+                if (m == f.team && hiding(p)) return true;
                 if (m == f.team) {
                     warp(p, gate.inside(), at.getYaw());
                     return true;
@@ -39,10 +41,24 @@ public final class Movement {
                 if (game.tick() % 20 == 0) p.sendActionBar(Msg.t("game.not_yours", Msg.arg("team", m.team())));
             } else if (gate.backPlate().holds(at, 1)) {
                 warp(p, gate.backTarget(), at.getYaw());
+                // The way out is in the enemy's base, so nobody can be caught while still loading
+                if (game.settings.protectionSeconds() > 0 && !Trophies.carrying(p)) protect(p, f);
                 return true;
             }
         }
         return false;
+    }
+
+    /** Trophies have to stay where others can get at them. */
+    private boolean hiding(Player p) {
+        if (!game.settings.chase() || !Trophies.carrying(p)) return false;
+        if (game.tick() % 20 == 0) p.sendActionBar(Msg.t("trophy.no_hiding"));
+        return true;
+    }
+
+    private void protect(Player p, Fighter f) {
+        f.protectedUntil = game.tick() + game.settings.protectionSeconds() * 20L;
+        p.sendActionBar(Msg.t("game.protected", Msg.arg("seconds", game.settings.protectionSeconds())));
     }
 
     /** The original caught players within one block of the gate. */
@@ -63,10 +79,7 @@ public final class Movement {
         for (Monster m : Monster.values()) if (m.shopExit.holds(at, 1)) {
             p.teleport(m.base.spawn(game.world, m.baseYaw));
             Game.sound(p, "block.beacon.activate", 0.5f, 1.6f);
-            if (f.respawned && game.settings.protectionSeconds() > 0) {
-                f.protectedUntil = game.tick() + game.settings.protectionSeconds() * 20L;
-                p.sendActionBar(Msg.t("game.protected", Msg.arg("seconds", game.settings.protectionSeconds())));
-            }
+            if (f.respawned && game.settings.protectionSeconds() > 0) protect(p, f);
             f.respawned = false;
             return true;
         }
@@ -75,6 +88,7 @@ public final class Movement {
             f.shopCharge = 0;
             return false;
         }
+        if (hiding(p)) return true;
         int needed = game.settings.shopSeconds() * 20;
         if (++f.shopCharge >= needed) {
             f.shopCharge = 0;
