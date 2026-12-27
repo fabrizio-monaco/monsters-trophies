@@ -37,22 +37,25 @@ public final class MtCommand {
             .build();
     }
 
-    /** /mt bots [teams] [level] [players per team] */
+    /** /mt bots [teams] [level] [players per team] [solo]: own team is filled up unless "solo" is given */
     private static LiteralArgumentBuilder<CommandSourceStack> bots(Game game, Dialogs dialogs) {
-        var teams = Commands.argument("teams", IntegerArgumentType.integer(0, 3)).executes(practice(game, Bots.Level.NORMAL, false));
-        for (Bots.Level level : Bots.Level.values()) teams.then(Commands.literal(level.id()).executes(practice(game, level, false))
-            .then(Commands.argument("count", IntegerArgumentType.integer(1, 3)).executes(practice(game, level, true))));
-        return player("bots", dialogs::bots).then(teams).then(admin("status").executes(c -> {
+        var teams = Commands.argument("teams", IntegerArgumentType.integer(0, 3)).executes(practice(game, Bots.Level.NORMAL, false, true));
+        for (Bots.Level level : Bots.Level.values()) teams.then(Commands.literal(level.id()).executes(practice(game, level, false, true))
+            .then(Commands.argument("count", IntegerArgumentType.integer(1, 3)).executes(practice(game, level, true, true)).then(Commands.literal("solo").executes(practice(game, level, true, false)))));
+        return player("bots", dialogs::bots).then(teams).then(admin("arm").executes(c -> {
+            game.bots.all().forEach(Bot::arm);
+            return answer(c.getSource(), !game.bots.all().isEmpty());
+        })).then(admin("status").executes(c -> {
             c.getSource().getSender().sendPlainMessage("Match time " + Msg.clock(game.tick() / 20));
             game.bots.all().forEach(b -> c.getSource().getSender().sendPlainMessage(b.status()));
             return Command.SINGLE_SUCCESS;
         }));
     }
 
-    private static Command<CommandSourceStack> practice(Game game, Bots.Level level, boolean count) {
+    private static Command<CommandSourceStack> practice(Game game, Bots.Level level, boolean count, boolean fill) {
         return c -> {
             if (!(c.getSource().getExecutor() instanceof Player p)) return 0;
-            game.practice(p, IntegerArgumentType.getInteger(c, "teams"), count ? IntegerArgumentType.getInteger(c, "count") : 1, level);
+            game.practice(p, IntegerArgumentType.getInteger(c, "teams"), count ? IntegerArgumentType.getInteger(c, "count") : 1, fill, level);
             return Command.SINGLE_SUCCESS;
         };
     }

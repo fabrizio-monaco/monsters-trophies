@@ -94,14 +94,14 @@ public final class Combat implements Listener {
 
     @EventHandler
     public void onSplash(PotionSplashEvent e) {
-        if (e.getEntity().getWorld() != game.world || !(e.getPotion().getShooter() instanceof Player thrower)) return;
-        Fighter f = game.fighter(thrower);
-        if (f == null) return;
+        if (e.getEntity().getWorld() != game.world || !(e.getPotion().getShooter() instanceof LivingEntity thrower)) return;
+        Monster team = game.teamOf(thrower);
+        if (team == null) return;
         boolean sticky = Items.id(e.getPotion().getItem()).equals(ShopItem.STICKY_POTION.id());
         for (LivingEntity hit : e.getAffectedEntities()) {
             if (!(hit instanceof Player p)) continue;
             Fighter other = game.fighter(p);
-            if (other == null || other.team == f.team || game.tick() < other.protectedUntil) {
+            if (other == null || other.team == team || game.tick() < other.protectedUntil) {
                 e.setIntensity(p, 0);
                 continue;
             }
@@ -126,6 +126,8 @@ public final class Combat implements Listener {
         if (!(e.getEntity() instanceof Player p) || p.getWorld() != game.world || e.getFinalDamage() <= 0) return;
         Fighter f = game.fighter(p);
         if (f != null && e.getFinalDamage() < p.getHealth()) game.style.cry(p, f.team, "hurt");
+        // Computer team mates help whoever is under attack
+        if (f != null && e.getDamageSource().getCausingEntity() instanceof LivingEntity enemy && game.teamOf(enemy) != null && game.teamOf(enemy) != f.team) game.bots.provoke(f.team, enemy);
     }
 
     @EventHandler

@@ -22,7 +22,7 @@ Copy `build/libs/monsters-trophies-1.0.0.jar` into the server's `plugins` folder
 | `/mt join <team>`, `/mt leave` | Choose or leave a team |
 | `/mt ready` | Ready or not ready |
 | `/mt bots` | Play against the computer (dialog) |
-| `/mt bots <0-3> [easy\|normal\|hard] [1-3]` | The same as a command: teams, level, players per team; 0 removes them |
+| `/mt bots <0-3> [easy\|normal\|hard] [1-3] [solo]` | The same as a command: opposing teams, level, players per team; 0 removes them. Your own team is filled up to the same size unless you add `solo` |
 | `/mt tour` | Camera flight over the arena |
 | `/mt stats` | Your statistics |
 | `/mt settings`, `start`, `stop`, `skip <seconds>` | Admins only (`monsterstrophies.admin`) |

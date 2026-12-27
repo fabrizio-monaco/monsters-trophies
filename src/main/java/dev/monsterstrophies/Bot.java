@@ -17,12 +17,18 @@ import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Arrow;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
+import org.bukkit.entity.SplashPotion;
+import org.bukkit.entity.ThrownPotion;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
@@ -34,7 +40,7 @@ final class Bot {
     private static final String[][] NAMES = {{"Glibber", "Schmodder", "Blubb"}, {"Webster", "Krabbel", "Achtbein"}, {"Funki", "Glut", "Zunder"}, {"Ender", "Zwirbel", "Perla"}};
     /** The bridge starts at the lapis blocks north and south of the jump pad. */
     private static final int BRIDGE_X = 1046, BRIDGE_Y = 88, NORTH = -671, SOUTH = -608;
-    private static final int BEHEADER_PRICE = 2;
+    private static final int BEHEADER_PRICE = 2, POTION_PRICE = 2, BOW_PRICE = 3, SPECIAL_PRICE = 4;
     /** Iron boots, chestplate and sword; iron leggings; diamond boots and chestplate. */
     private static final int[] GEAR_PRICES = {17, 7, 24};
     private static final Pos PAD = new Pos(1046, 89, -640);
@@ -44,6 +50,18 @@ final class Bot {
     Mannequin body;
     Monster carrying;
     int nuggets;
+    int kills;
+    int deaths;
+    int stolen;
+    int returned;
+    int stopped;
+    private int emeralds;
+    private int arrows;
+    private int potions;
+    private boolean bow;
+    private boolean special;
+    private long trickAt;
+    private int drawing;
     private int diamonds;
     private int blocks;
     private boolean beheader;
@@ -91,6 +109,7 @@ final class Bot {
     private long readyAt;
     private long fleeUntil;
     private boolean fled;
+    private int patience;
 
     Bot(Game game, Bots bots, Monster team, int number, Bots.Level level) {
         this.game = game;
@@ -123,6 +142,7 @@ final class Bot {
         healAt = age + 80;
         fleeUntil = 0;
         fled = false;
+        drawing = 0;
     }
 
     private void hold(Material item) {
@@ -175,14 +195,19 @@ final class Bot {
 
     String status() {
         String at = alive() ? body.getLocation().getBlockX() + " " + body.getLocation().getBlockY() + " " + body.getLocation().getBlockZ() : "dead";
-        return "%s [%s] %s/%d at %s, carrying %s, gear %d, diamonds %d, nuggets %d, blocks %d, beheader %s, rescues %d".formatted(name, team.id, plan, step, at, carrying == null ? "-" : carrying.id, gear, diamonds, nuggets, blocks, beheader, rescues);
+        return "%s [%s] %s/%d at %s, carrying %s, gear %d, diamonds %d, nuggets %d, blocks %d, emeralds %d, bow %s, arrows %d, potions %d, special %s, beheader %s, rescues %d".formatted(name, team.id, plan, step, at, carrying == null ? "-" : carrying.id, gear, diamonds, nuggets, blocks, emeralds, bow, arrows, potions, special, beheader, rescues);
     }
 
     // ---- events ----------------------------------------------------------------------------
 
     void hurt(boolean survives) {
         stop();
-        loose = 8;
+        // The sticky ball saves its owner from being knocked off the bridge
+        loose = special && team == Monster.SLIME && random.nextBoolean() ? 1 : 8;
+        if (drawing > 0) {
+            drawing = 0;
+            body.clearActiveItem();
+        }
         if (survives) game.style.cry(body.getLocation(), team, "hurt");
     }
 
@@ -227,11 +252,12 @@ final class Bot {
             game.broadcast(Msg.t("game.killed", Msg.arg("player", victim), Msg.arg("killer", Component.text(k.name, k.team.color))));
         } else if (rival != null) game.broadcast(Msg.t("game.killed", Msg.arg("player", victim), Msg.arg("killer", Component.text(rival.name, rival.team.color))));
         else game.broadcast(Msg.t(body.getLocation().getY() < 46 ? "game.fell" : "game.died", Msg.arg("player", victim)));
+        deaths++;
         body = null;
         carrying = null;
         // The same losses as for players
         if (game.settings.loseBeheader()) beheader = false;
-        if (!game.late()) diamonds = nuggets = blocks = 0;
+        if (!game.late()) diamonds = nuggets = blocks = emeralds = arrows = 0;
         respawnAt = age + level.respawn * 20L;
     }
 
@@ -315,7 +341,7 @@ final class Bot {
             if (until == 0) {
                 until = 1;
                 // Mining is locked for the whole team after a theft
-                mine = needsDiamonds() && game.lockTicks(team) == 0 && nextDiamond() < 600;
+                mine = needsDiamonds() && game.lockTicks(team) == 0 && nextDiamond() < 600 && !peopleIn(team.mine);
             }
             Monster.Gate gate = mine ? team.mine : team.arenaGate;
             if (!reach(gate.entrance(), 1.2)) return;
@@ -344,6 +370,7 @@ final class Bot {
             game.resources.mine(ore);
             game.world.playSound(body.getLocation(), "block.stone.break", SoundCategory.BLOCKS, 0.8f, 0.8f);
             if (ore.type() == Layout.OreType.DIAMOND) diamonds++;
+            else if (ore.type() == Layout.OreType.EMERALD) emeralds++;
             step = 1;
             until = game.tick() + 900;
             thinkAt = age + 8 + random.nextInt(15);
@@ -369,20 +396,35 @@ final class Bot {
         until = game.tick() + 25 + level.pause;
     }
 
+    /** People of the own team have the first choice in the mine. */
+    private boolean peopleIn(Monster.Gate gate) {
+        Location at = gate.inside().center(game.world, 0);
+        for (Player p : game.online(team)) if (!p.isDead() && p.getLocation().distanceSquared(at) < 40 * 40 && p.getLocation().distanceSquared(team.base.center(game.world, 0)) > 45 * 45) return true;
+        return false;
+    }
+
     private Layout.Ore nextOre() {
         Layout.Ore best = null;
         double bestScore = Double.MAX_VALUE;
         for (Layout.Ore o : Layout.ORES) {
             if (o.owner() != team || unreachable.contains(o.pos()) || game.resources.readyIn(o) > 0 || bots.digs(o, this)) continue;
-            // Diamonds first, others only if they lie on the way
+            // Diamonds first, then emeralds for tricks, others only if they lie on the way
+            boolean wanted = o.type() == Layout.OreType.DIAMOND ? needsDiamonds() : o.type() == Layout.OreType.EMERALD && emeralds < emeraldGoal();
             double score = distance(o.pos()) + (o.type() == Layout.OreType.DIAMOND ? 0 : 60);
-            if (score > 66 || !needsDiamonds()) continue;
+            if (!wanted && (score > 66 || !needsDiamonds())) continue;
             if (score < bestScore) {
                 bestScore = score;
                 best = o;
             }
         }
         return best;
+    }
+
+    private int emeraldGoal() {
+        if (level.tricks == 0) return 0;
+        if (potions == 0) return POTION_PRICE;
+        if (!bow) return BOW_PRICE;
+        return level.tricks > 1 && !special ? SPECIAL_PRICE : 0;
     }
 
     boolean digs(Layout.Ore o) {
@@ -456,7 +498,35 @@ final class Bot {
             blocks += 8;
         }
         while (gear > 0 && gear < level.maxGear && (open || blocks >= 24) && nuggets >= GEAR_PRICES[gear]) upgrade();
+        if (level.tricks > 0) {
+            if (potions == 0 && emeralds >= POTION_PRICE) {
+                emeralds -= POTION_PRICE;
+                potions = 1;
+            }
+            if (!bow && emeralds >= BOW_PRICE) {
+                emeralds -= BOW_PRICE;
+                bow = true;
+            }
+            if (level.tricks > 1 && !special && emeralds >= SPECIAL_PRICE) {
+                emeralds -= SPECIAL_PRICE;
+                special = true;
+            }
+            while (bow && arrows < 8 && nuggets > (open ? 0 : 8)) {
+                nuggets--;
+                arrows++;
+            }
+        }
         dress();
+    }
+
+    /** Everything the shop has to offer at this level, for testing. */
+    void arm() {
+        gear = level.maxGear;
+        bow = level.tricks > 0;
+        arrows = bow ? 8 : 0;
+        potions = bow ? 1 : 0;
+        special = level.tricks > 1;
+        if (alive()) dress();
     }
 
     private void upgrade() {
@@ -492,23 +562,32 @@ final class Bot {
             }
             return;
         }
-        if (game.lockTicks(team) > 0) {
+        // A theft locks the mine: let people of the own team finish there first, but not forever
+        if (game.lockTicks(team) > 0 || peopleIn(team.mine) && patience++ < 20) {
             thinkAt = age + 20;
             return;
         }
+        patience = 0;
         face(trophy.center(game.world, 0.3).toVector());
         body.swingMainHand();
         carrying = wanted;
         beheader = false;
+        stolen++;
         game.trophies.take(team, Component.text(name, team.color), body.getEyeLocation(), wanted);
         hold(sword());
         wanted = null;
         begin(Plan.RETURN);
     }
 
+    private static boolean holds(Player p, Monster m) {
+        for (ItemStack item : p.getInventory().getStorageContents()) if (Items.trophyOf(item) == m) return true;
+        return false;
+    }
+
     private Monster choose() {
         List<Monster> list = new ArrayList<>(game.required(team));
         list.removeIf(m -> game.team(team).returned.contains(m) || game.trophies.missingTicks(m) > 0
+            || game.online(team).stream().anyMatch(p -> holds(p, m))
             || bots.all().stream().anyMatch(b -> b != this && b.team == team && (b.wanted == m || b.carrying == m)) && list.size() > 1);
         return list.isEmpty() ? null : list.get(random.nextInt(list.size()));
     }
@@ -525,6 +604,7 @@ final class Bot {
         Monster m = carrying;
         carrying = null;
         begin(Plan.FARM);
+        returned++;
         game.trophies.deliver(team, m);
     }
 
@@ -621,6 +701,10 @@ final class Bot {
             return false;
         }
         if (age < readyAt) return false;
+        if (drawing > 0) {
+            draw();
+            return true;
+        }
         double d = enemy.getLocation().distance(body.getLocation());
         if (d < 3.1 && age >= hitAt && body.hasLineOfSight(enemy)) {
             hitAt = age + level.pause + random.nextInt(6);
@@ -630,11 +714,16 @@ final class Bot {
             face(enemy.getLocation().toVector());
             body.swingMainHand();
             // Better swords hit harder, and nobody hits every time
-            if (random.nextDouble() >= level.miss) enemy.damage(level.damage + gear * level.gearDamage, body);
+            if (random.nextDouble() >= level.miss) {
+                double damage = level.damage + gear * level.gearDamage + (body.hasPotionEffect(PotionEffectType.STRENGTH) ? 2 : 0);
+                if (!special || !specialHit()) enemy.damage(damage, body);
+            }
             // The enemy may have died, which can even end the match
             if (enemy == null || !alive()) return true;
         }
+        if (team == Monster.BLAZE && potions > 0 && d < 5 && body.getHealth() < 12) drink(new PotionEffect(PotionEffectType.RESISTANCE, 400, 1), new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 400, 0));
         if (carrying != null || fleeing()) return false;
+        if (level.tricks > 0 && !(moving() && arc > 0) && trick(d)) return true;
         if (moving() && arc > 0) {
             move();
             return true;
@@ -657,6 +746,105 @@ final class Bot {
         }
         move();
         return true;
+    }
+
+    // ---- bow, potions and special items: bought at the same prices, with the same effects as for players --------
+
+    /** True if the bot stops for it. */
+    private boolean trick(double d) {
+        if (age < trickAt) return false;
+        boolean thief = enemy instanceof Player p ? Trophies.carrying(p) : bots.of(enemy) instanceof Bot b && b.carrying != null;
+        if (potions > 0) switch (team) {
+            // Being paralysed is no fun, so this one is kept for thieves
+            case SLIME -> {
+                if (thief && d > 2.5 && d < 8) return hurl(ShopItem.STICKY_POTION);
+            }
+            case CAVE_SPIDER -> {
+                if (d > 2.5 && d < 7) return hurl(ShopItem.SPIDER_POISON);
+            }
+            case BLAZE -> { }
+            case ENDERMAN -> {
+                if (d < 6) return drink(new PotionEffect(PotionEffectType.STRENGTH, 300, 1));
+            }
+        }
+        if (bow && arrows > 0 && d > 6 && d < 20 && body.hasLineOfSight(enemy)) {
+            stop();
+            hold(Material.BOW);
+            body.startUsingItem(EquipmentSlot.HAND);
+            drawing = 22 + level.reaction / 2;
+            return true;
+        }
+        trickAt = age + 10;
+        return false;
+    }
+
+    private void draw() {
+        face(enemy.getLocation().toVector());
+        double d = enemy.getLocation().distance(body.getLocation());
+        if (d < 4 || !body.hasLineOfSight(enemy)) drawing = 1;
+        if (--drawing > 0) return;
+        body.clearActiveItem();
+        trickAt = age + 40 + random.nextInt(50);
+        if (d >= 4 && body.hasLineOfSight(enemy)) {
+            arrows--;
+            double speed = 2.6;
+            Location eyes = body.getEyeLocation();
+            // Aims a little ahead of the target and above it, because arrows drop
+            Vector aim = enemy.getEyeLocation().toVector().subtract(eyes.toVector()).add(new Vector(0, -0.4 + d * d * 0.0045, 0));
+            aim.normalize().add(new Vector(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).multiply(level.spread * 0.6)).normalize();
+            Arrow arrow = game.world.spawnArrow(eyes.add(aim.clone().multiply(0.6)), aim, (float) speed, 0);
+            arrow.setShooter(body);
+            arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+            game.world.playSound(eyes, "entity.arrow.shoot", SoundCategory.PLAYERS, 1, 1);
+        }
+        hold(sword());
+    }
+
+    private boolean hurl(ShopItem type) {
+        potions--;
+        trickAt = age + 100;
+        stop();
+        face(enemy.getLocation().toVector());
+        body.swingMainHand();
+        Location eyes = body.getEyeLocation();
+        Vector aim = enemy.getLocation().toVector().subtract(eyes.toVector());
+        ThrownPotion potion = game.world.spawn(eyes, SplashPotion.class, t -> {
+            t.setItem(Items.brew(type, team));
+            t.setShooter(body);
+        });
+        // Reaches the target after a short arc
+        double ticks = Math.max(6, aim.length() * 1.6);
+        potion.setVelocity(aim.multiply(1 / ticks).add(new Vector(0, 0.025 * ticks, 0)));
+        game.world.playSound(eyes, "entity.splash_potion.throw", SoundCategory.PLAYERS, 0.6f, 0.9f);
+        return true;
+    }
+
+    private boolean drink(PotionEffect... effects) {
+        potions--;
+        trickAt = age + 100;
+        for (PotionEffect effect : effects) body.addPotionEffect(effect);
+        game.world.playSound(body.getLocation(), "entity.generic.drink", SoundCategory.PLAYERS, 0.8f, 1);
+        return true;
+    }
+
+    /** Sometimes the team's special item is used instead of the sword. */
+    private boolean specialHit() {
+        if (random.nextInt(3) > 0) return false;
+        if (team == Monster.BLAZE && enemy.getFireTicks() <= 0) {
+            hold(Material.BLAZE_ROD);
+            enemy.damage(1, body);
+            if (enemy != null) enemy.setFireTicks(120);
+            return true;
+        }
+        if (team == Monster.ENDERMAN) {
+            hold(Material.STICK);
+            LivingEntity hit = enemy;
+            hit.damage(1, body);
+            Vector away = hit.getLocation().toVector().subtract(body.getLocation().toVector()).setY(0);
+            if (away.lengthSquared() > 0.01) hit.setVelocity(hit.getVelocity().add(away.normalize().multiply(0.6)));
+            return true;
+        }
+        return false;
     }
 
     /** Steps sideways around the enemy instead of standing still. */
@@ -774,7 +962,8 @@ final class Bot {
         double flat = Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ()), dy = to.getY() - from.getY();
         progress = 0;
         arc = 0;
-        double speed = level.speed * (0.94 + random.nextDouble() * 0.12);
+        double boost = special && team == Monster.CAVE_SPIDER && (carrying != null || fleeing()) ? 1.3 : 1;
+        double speed = boost * level.speed * (0.94 + random.nextDouble() * 0.12);
         if (enemy != null && fleeing() == false && carrying == null && body.getLocation().distanceSquared(enemy.getLocation()) < 9) speed *= 0.7;
         if (body.getPotionEffect(PotionEffectType.SLOWNESS) != null) speed *= 0.5;
         if (dy > 3) {

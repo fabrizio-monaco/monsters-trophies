@@ -36,12 +36,14 @@ public final class Bots implements Listener {
      * @param nugget ticks to earn one gold nugget in the arena
      * @param hunters how many bots may chase the same player at once
      * @param respawn seconds until a dead bot returns
+     * @param tricks 0: sword only, 1: also bow and potions, 2: also the special item of the team
+     * @param spread how far arrows go astray
      * @param aggressive attacks every player in sight, not only raiders, thieves and attackers
      */
     public enum Level {
-        EASY(0.22, 7, 24, 2, 0.5, 0.35, 18, 100, 18, 1, 1, 15, false),
-        NORMAL(0.25, 10, 17, 3, 0.5, 0.2, 10, 60, 11, 2, 1, 12, false),
-        HARD(0.28, 14, 11, 5, 1, 0.08, 4, 24, 7, 3, 2, 6, true);
+        EASY(0.22, 7, 24, 2, 0.5, 0.35, 18, 100, 18, 1, 1, 15, 0, 0.14, false),
+        NORMAL(0.25, 10, 17, 3, 0.5, 0.2, 10, 60, 11, 2, 1, 12, 1, 0.09, false),
+        HARD(0.28, 14, 11, 5, 1, 0.08, 4, 24, 7, 3, 2, 6, 2, 0.05, true);
 
         final double speed;
         final double sight;
@@ -55,9 +57,11 @@ public final class Bots implements Listener {
         final int maxGear;
         final int hunters;
         final int respawn;
+        final int tricks;
+        final double spread;
         final boolean aggressive;
 
-        Level(double speed, double sight, int pause, double damage, double gearDamage, double miss, int reaction, int nugget, int build, int maxGear, int hunters, int respawn, boolean aggressive) {
+        Level(double speed, double sight, int pause, double damage, double gearDamage, double miss, int reaction, int nugget, int build, int maxGear, int hunters, int respawn, int tricks, double spread, boolean aggressive) {
             this.speed = speed;
             this.sight = sight;
             this.pause = pause;
@@ -70,6 +74,8 @@ public final class Bots implements Listener {
             this.maxGear = maxGear;
             this.hunters = hunters;
             this.respawn = respawn;
+            this.tricks = tricks;
+            this.spread = spread;
             this.aggressive = aggressive;
         }
 
@@ -86,6 +92,7 @@ public final class Bots implements Listener {
     private int teams;
     private final Random random = new Random();
     private int perTeam = 1;
+    private boolean fill = true;
     private Level level = Level.NORMAL;
 
     Bots(Game game) {
@@ -95,7 +102,8 @@ public final class Bots implements Listener {
 
     // ---- setup -----------------------------------------------------------------------------
 
-    public void setup(int teams, int perTeam, Level level) {
+    public void setup(int teams, int perTeam, boolean fill, Level level) {
+        this.fill = fill;
         this.teams = Math.clamp(teams, 0, 3);
         this.perTeam = Math.clamp(perTeam, 1, 3);
         this.level = level;
@@ -107,6 +115,15 @@ public final class Bots implements Listener {
 
     public int perTeam() {
         return perTeam;
+    }
+
+    public boolean fill() {
+        return fill;
+    }
+
+    /** Computer team mates for a team of people, so that all teams have the same size. */
+    int mates(int people) {
+        return teams > 0 && fill && people > 0 ? Math.max(0, perTeam - people) : 0;
     }
 
     public Level level() {
@@ -122,10 +139,12 @@ public final class Bots implements Listener {
 
     // ---- match -----------------------------------------------------------------------------
 
-    void start(Set<Monster> plan) {
+    void start(Map<Monster, Integer> plan) {
         clear();
         paths.clear();
-        for (Monster m : plan) for (int i = 0; i < perTeam; i++) bots.add(new Bot(game, this, m, i, level));
+        plan.forEach((m, count) -> {
+            for (int i = 0; i < count; i++) bots.add(new Bot(game, this, m, i, level));
+        });
     }
 
     void tick() {
@@ -153,6 +172,10 @@ public final class Bots implements Listener {
     Bot of(Entity e) {
         for (Bot b : bots) if (b.body == e) return b;
         return null;
+    }
+
+    void provoke(Monster team, LivingEntity attacker) {
+        grudges.computeIfAbsent(team, m -> new HashMap<>()).put(attacker.getUniqueId(), game.tick() + 300);
     }
 
     boolean grudge(Monster team, Entity e) {
@@ -194,6 +217,12 @@ public final class Bots implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
         Bot b = of(e.getEntity());
+        // Arrows of computer players fly past their own team
+        Bot source = of(e.getDamageSource().getCausingEntity());
+        if (source != null && source.team == game.teamOf(e.getEntity())) {
+            e.setCancelled(true);
+            return;
+        }
         if (b == null) return;
         Player p = Combat.attacker(e.getDamager());
         Fighter f = p == null ? null : game.fighter(p);
@@ -212,7 +241,7 @@ public final class Bots implements Listener {
         Bot b = of(e.getEntity());
         if (b == null || e.getFinalDamage() <= 0) return;
         if (e.getDamageSource().getCausingEntity() instanceof LivingEntity attacker) {
-            grudges.computeIfAbsent(b.team, m -> new HashMap<>()).put(attacker.getUniqueId(), game.tick() + 300);
+            provoke(b.team, attacker);
             b.attacked(attacker);
         }
         b.hurt(e.getFinalDamage() < b.body.getHealth());
@@ -220,11 +249,11 @@ public final class Bots implements Listener {
 
     @EventHandler
     public void onSplash(PotionSplashEvent e) {
-        if (!(e.getPotion().getShooter() instanceof Player p) || game.fighter(p) == null) return;
+        if (!(e.getPotion().getShooter() instanceof LivingEntity thrower) || game.teamOf(thrower) == null) return;
         for (var hit : e.getAffectedEntities()) {
             Bot b = of(hit);
             if (b == null) continue;
-            if (b.team == game.fighter(p).team) e.setIntensity(hit, 0);
+            if (b.team == game.teamOf(thrower)) e.setIntensity(hit, 0);
             else if (Items.id(e.getPotion().getItem()).equals(ShopItem.STICKY_POTION.id())) b.stun((int) Math.round(300 * e.getIntensity(hit)));
         }
     }
@@ -235,6 +264,11 @@ public final class Bots implements Listener {
         if (b == null) return;
         e.getDrops().clear();
         e.setDroppedExp(0);
-        b.died(e.getEntity().getKiller(), of(e.getDamageSource().getCausingEntity()));
+        Bot rival = of(e.getDamageSource().getCausingEntity());
+        Fighter killer = e.getEntity().getKiller() == null ? null : game.fighter(e.getEntity().getKiller());
+        if (rival != null) rival.kills++;
+        if (b.carrying != null && rival != null) rival.stopped++;
+        else if (b.carrying != null && killer != null) killer.stopped++;
+        b.died(e.getEntity().getKiller(), rival);
     }
 }

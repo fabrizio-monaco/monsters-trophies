@@ -24,6 +24,7 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -75,6 +76,7 @@ public final class Game {
 
     public final MonsterStyle style = new MonsterStyle(this);
     public final Bots bots;
+    public final Results results = new Results(this);
 
     public Game(MonstersTrophies plugin, ArenaWorld arena) {
         this.plugin = plugin;
@@ -110,6 +112,13 @@ public final class Game {
     /** Thread-safe check used while a player is still logging in. */
     public boolean rejoins(UUID id) {
         return phase == Phase.RUNNING && id != null && fighters.containsKey(id);
+    }
+
+    /** The team of a player or computer player in this match, or null. */
+    public Monster teamOf(Entity e) {
+        if (e instanceof Player p) return fighter(p) == null ? null : fighter(p).team;
+        Bot b = bots.of(e);
+        return b == null ? null : b.team;
     }
 
     public Collection<Fighter> fighters() {
@@ -167,12 +176,12 @@ public final class Game {
     }
 
     /** Sets up computer opponents and marks the player as ready. */
-    public void practice(Player p, int teams, int perTeam, Bots.Level level) {
+    public void practice(Player p, int teams, int perTeam, boolean fill, Bots.Level level) {
         if (phase != Phase.LOBBY && phase != Phase.COUNTDOWN) {
             p.sendMessage(Msg.t("lobby.running"));
             return;
         }
-        bots.setup(teams, perTeam, level);
+        bots.setup(teams, perTeam, fill, level);
         if (phase == Phase.COUNTDOWN) {
             phase = Phase.LOBBY;
             broadcast(Msg.t("lobby.cancelled"));
@@ -272,6 +281,8 @@ public final class Game {
         }
         Set<Monster> computer = bots.planned();
         for (Monster m : computer) teams.put(m, new Team(m));
+        Map<Monster, Integer> helpers = new EnumMap<>(Monster.class);
+        for (Monster m : Monster.values()) helpers.put(m, computer.contains(m) ? bots.perTeam() : bots.mates(online(m).size()));
         solo = teams.size() < 2;
         tick = 0;
         winner = null;
@@ -282,7 +293,7 @@ public final class Game {
         lobby.stopTours();
         resources.start();
         trophies.start();
-        bots.start(computer);
+        bots.start(helpers);
         for (Player p : world.getPlayers()) {
             Fighter f = fighter(p);
             if (f == null) spectate(p);
@@ -380,9 +391,13 @@ public final class Game {
         }
         trophies.hideCarried();
         bots.goodbye();
+        List<Results.Line> lines = Results.collect(this, winner);
         List<String> computer = bots.all().stream().filter(b -> b.team == winner).map(b -> b.name).toList();
         bots.clear();
-        if (winner != null) style.celebrate(winner);
+        if (winner != null) {
+            style.celebrate(winner);
+            results.show(winner, lines);
+        }
         summary(computer);
         ui.refresh();
     }
@@ -419,6 +434,7 @@ public final class Game {
 
     private void resetWorld() {
         style.clear();
+        results.clear();
         bots.clear();
         trophies.stop();
         resources.stop();

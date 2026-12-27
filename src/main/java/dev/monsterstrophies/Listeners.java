@@ -291,6 +291,9 @@ public final class Listeners implements Listener {
         Combat.release(p);
         game.style.cry(p, f.team, "death");
 
+        boolean thief = Trophies.carrying(p);
+        if (thief && game.bots.of(e.getDamageSource().getCausingEntity()) instanceof Bot hunter) hunter.stopped++;
+        if (game.bots.of(e.getDamageSource().getCausingEntity()) instanceof Bot hunter) hunter.kills++;
         boolean late = game.late();
         ItemStack[] items = p.getInventory().getStorageContents();
         for (int i = 0; i < items.length; i++) if (items[i] != null && lost(items[i], late)) items[i] = null;
@@ -303,6 +306,7 @@ public final class Listeners implements Listener {
         Fighter k = killer == null || killer == p ? null : game.fighter(killer);
         if (k != null && k.team != f.team) {
             k.kills++;
+            if (thief) k.stopped++;
             killer.giveExpLevels(game.settings.killLevels());
             Game.sound(killer, "entity.arrow.hit_player", 0.8f, 0.8f);
             killer.sendActionBar(Msg.t("game.kill_reward", Msg.arg("count", game.settings.killLevels())));

@@ -55,6 +55,7 @@ for x, z, m, px, pz in ((1043, -636, 'blaze', 1083, -607), (1050, -643, 'enderma
     hold(a, '"beheader"'); a.dig(x, 155, z, 1.9); time.sleep(.4); tp(a, 1081.5, 82, -604.5); hold(a, 'trophy:' + m); a.click(px, 82, pz); time.sleep(.4)
 check('victory', a.has('title', 'Slimes.*win') and b.has('title', 'Schleime.*gewinnen'), (a.log[-5:], inv(a)[:300]))
 check('giant winner', 'GIANT' in con('execute in monsterstrophies:arena positioned 1081 82 -605 if entity @e[type=slime,tag=victory_monster,distance=..5] run say GIANT'))
+check('results board', con('execute in monsterstrophies:arena positioned 1081 86 -605 run execute as @e[tag=results,distance=..60] run say PART', .5).count('PART') > 15)
 check('comeback nuggets', b.has('chat', 'Trostpreis'))
 con('mt stop', .8); check('back to lobby', near(a, 1043.5, 201, -639.5), a.pos)
 r = con('execute in monsterstrophies:arena if block 1083 83 -603 air if block 968 76 -665 lapis_ore if block 1050 155 -636 player_head run say RESETOK', .5); check('giant gone', 'GIANT' not in con('execute in monsterstrophies:arena positioned 1081 82 -605 if entity @e[tag=victory_monster,distance=..50] run say GIANT'))

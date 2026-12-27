@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.attribute.Attribute;
@@ -15,6 +16,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Slime;
+import org.bukkit.util.Vector;
 
 /** Lets players feel like their monster: trails, voices and a giant one for the winners. */
 public final class MonsterStyle {
@@ -22,6 +24,7 @@ public final class MonsterStyle {
     private final Game game;
     private final Map<UUID, Location> last = new HashMap<>();
     private LivingEntity giant;
+    private Location view;
 
     MonsterStyle(Game game) {
         this.game = game;
@@ -60,6 +63,46 @@ public final class MonsterStyle {
         game.world.playSound(at, "entity." + mob + "." + kind, SoundCategory.PLAYERS, 0.7f, 1.1f);
     }
 
+    /**
+     * From here everyone watches the end: the giant monster on the right, the results on the left. Searches around the
+     * base for a place from which no tree, rock or tower hides either of them.
+     */
+    private Location findView(Monster m) {
+        Vector base = m.base.center(game.world, 0).toVector();
+        Location best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (int y : new int[] {86, 89, 92, 96}) for (int distance : new int[] {12, 15}) for (int yaw = 0; yaw < 360; yaw += 15) {
+            Vector eye = base.clone().subtract(Results.ahead(yaw).multiply(distance)).setY(y + 1.62);
+            if (solid(eye)) continue;
+            double score = (y - 86 + distance - 12) * 0.01;
+            for (int h = 1; h <= 5 && score < bestScore; h += 2) if (hidden(eye, base.clone().setY(82 + h), 0.9)) score += 0.34;
+            Location view = new Location(game.world, eye.getX(), y, eye.getZ(), yaw - 24, (float) Math.toDegrees(Math.atan2(y + 1.6 - 85, distance)) / 2);
+            Vector center = Results.center(view), right = Results.ahead(yaw - 33 + 90);
+            for (int i = -4; i <= 4; i++) for (int k = -3; k <= 3 && score < bestScore; k++)
+                if (hidden(eye, center.clone().add(right.clone().multiply(i * Results.WIDTH / 8)).add(new Vector(0, k * 1.4, 0)), 1)) score += 0.05;
+            if (score < bestScore) {
+                bestScore = score;
+                best = view;
+            }
+        }
+        return best != null ? best : Layout.SPECTATE.spawn(game.world, 0);
+    }
+
+    private boolean hidden(Vector eye, Vector target, double share) {
+        Vector way = target.clone().subtract(eye);
+        for (int i = 1; i <= 28; i++) if (solid(eye.clone().add(way.clone().multiply(share * i / 28)))) return true;
+        return false;
+    }
+
+    private boolean solid(Vector at) {
+        Material type = game.world.getBlockAt(at.getBlockX(), at.getBlockY(), at.getBlockZ()).getType();
+        return !type.isAir() && type != Material.LIGHT && type != Material.BARRIER;
+    }
+
+    Location view() {
+        return view.clone();
+    }
+
     /** Everyone sees a giant monster in the winners' base. */
     void celebrate(Monster m) {
         clear();
@@ -85,8 +128,7 @@ public final class MonsterStyle {
             mob.addScoreboardTag("victory_monster");
             mob.getAttribute(Attribute.SCALE).setBaseValue(scale);
         });
-        int side = m.base.x() < 1046 ? 1 : -1;
-        Location view = new Location(game.world, m.base.x() + 0.5 + side * 12, 86, m.base.z() + 0.5, side * 90, 10);
+        view = findView(m);
         for (Player p : game.world.getPlayers()) if (p.getGameMode() == GameMode.SPECTATOR) {
             p.setSpectatorTarget(null);
             p.teleport(view);

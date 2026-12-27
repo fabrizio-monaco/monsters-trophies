@@ -14,6 +14,8 @@ public final class Fighter {
     public int deaths;
     public int stolen;
     public int returned;
+    /** Thieves stopped while carrying a trophy. */
+    public int stopped;
     /** Match tick of the disconnect, or -1 while online. */
     public long offlineSince = -1;
     public int shopCharge;

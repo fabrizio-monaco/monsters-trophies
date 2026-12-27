@@ -157,14 +157,15 @@ public final class Dialogs {
         List<DialogInput> inputs = List.of(
             DialogInput.singleOption("level", Msg.render(p, Msg.t("settings.difficulty")), levels).build(),
             DialogInput.numberRange("teams", Msg.render(p, Msg.t("bots.teams")), 1, 3).step(1f).initial((float) Math.max(1, game.bots.teams())).build(),
-            DialogInput.numberRange("count", Msg.render(p, Msg.t("bots.count")), 1, 3).step(1f).initial((float) game.bots.perTeam()).build());
+            DialogInput.numberRange("count", Msg.render(p, Msg.t("bots.count")), 1, 3).step(1f).initial((float) game.bots.perTeam()).build(),
+            DialogInput.bool("fill", Msg.render(p, Msg.t("bots.fill"))).initial(game.bots.fill()).build());
         ActionButton start = button(p, Msg.t("bots.start"), null, 150, (clicker, view) -> {
             Bots.Level level = Bots.Level.NORMAL;
             for (Bots.Level l : Bots.Level.values()) if (l.id().equals(view.getText("level"))) level = l;
             Float teams = view.getFloat("teams"), count = view.getFloat("count");
-            game.practice(clicker, teams == null ? 1 : Math.round(teams), count == null ? 1 : Math.round(count), level);
+            game.practice(clicker, teams == null ? 1 : Math.round(teams), count == null ? 1 : Math.round(count), !Boolean.FALSE.equals(view.getBoolean("fill")), level);
         });
-        ActionButton off = button(p, Msg.t("bots.remove"), null, 150, clicker -> game.practice(clicker, 0, 1, game.bots.level()));
+        ActionButton off = button(p, Msg.t("bots.remove"), null, 150, clicker -> game.practice(clicker, 0, 1, true, game.bots.level()));
         open(p, Msg.t("bots.title"), List.of(text(p, Msg.t("bots.body"))), inputs, game.bots.teams() > 0 ? List.of(start, off) : List.of(start), 2, close(p), false);
     }
 

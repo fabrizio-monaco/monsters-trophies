@@ -192,6 +192,14 @@ public final class Items {
         return tag(item, type.id());
     }
 
+    /** A team potion for computer players, with the same effects as the one in the shop. */
+    static ItemStack brew(ShopItem type, Monster team) {
+        ItemStack item = ItemStack.of(type.material);
+        if (type == ShopItem.STICKY_POTION) potion(item, team, effect(PotionEffectType.SLOWNESS, 15, 6), effect(PotionEffectType.WEAKNESS, 15, 6), effect(PotionEffectType.RESISTANCE, 15, 4));
+        else potion(item, team, effect(PotionEffectType.POISON, 10, 1));
+        return tag(item, type.id());
+    }
+
     // ---- building blocks -------------------------------------------------------------------
 
     public static ItemStack name(Player p, ItemStack item, Component name) {

@@ -7,7 +7,7 @@ a = Bot('SlimeBot', 'en_us'); check('join', until(lambda: a.pos, 10), a.error); 
 a.cmd('mt bots'); check('dialog', until(lambda: a.has('dialog', 'Play against the computer')), a.log)
 a.cmd('mt join slime'); time.sleep(.3); a.cmd('mt bots 3 ' + LEVEL + ' ' + COUNT + ''); check('announced', until(lambda: a.has('chat', 'Computer opponents')), a.log[-4:])
 check('alone against computers starts', until(lambda: near(a, 1081.5, 82, -604.5), 14), a.pos)
-st = con('mt bots status', .4); check('three opponents', st.count('rescues') == 3 * int(COUNT), st)
+st = con('mt bots status', .4); check('three opponents', st.count('rescues') == 4 * int(COUNT) - 1, st)
 # fight one: damage both ways, knockback, death, reward
 E = '@e[type=mannequin,tag=bot,name=Funki,limit=1]'
 con('effect clear SlimeBot resistance'); con(f'execute at {E} run tp SlimeBot ~1.5 ~ ~'); hp = a.hp; time.sleep(2.5)
