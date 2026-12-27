@@ -3,7 +3,7 @@
 build/
 server/
 __pycache__/
-# The original 2015 map by Skywebz and everything derived from it stay local: there is no known permission to share them
+# The unchanged original map by Skywebz stays local, only the rebuilt arena is shared
 reference/
 backup/
-src/main/resources/maps/
+src/main/resources/maps/classic.zip

@@ -1,6 +1,6 @@
 # Monsters' Trophies. Defaults follow the original 2015 map.
 
-# modern: the rebuilt arena. classic: the original look. Takes effect after a restart.
+# The arena to load, a file from the plugin's maps folder. Takes effect after a restart.
 map: modern
 
 match:

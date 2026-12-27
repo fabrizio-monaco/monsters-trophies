@@ -29,5 +29,20 @@ tasks {
         inputs.property("version", v)
         filesMatching("paper-plugin.yml") { expand("version" to v) }
     }
+    // The original map may be kept locally for comparisons, but is not passed on
+    jar {
+        exclude("maps/classic.zip")
+        from("CREDITS.md")
+    }
+    val serverPack by registering(Zip::class) {
+        description = "Everything needed to start a server: start scripts, plugin, short instructions."
+        archiveBaseName = "monsters-trophies-server"
+        into("monsters-trophies-server") {
+            from("server-pack") { filesMatching("*.sh") { permissions { unix("755") } } }
+            from("CREDITS.md")
+            into("plugins") { from(jar) }
+        }
+    }
+    assemble { dependsOn(serverPack) }
     test { useJUnitPlatform() }
 }

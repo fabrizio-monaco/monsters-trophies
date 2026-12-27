@@ -1,15 +1,23 @@
 # Monsters' Trophies
 
-A Paper plugin that rebuilds the 2015 command-block map by Skywebz for 2 to 4 teams. Steal the other monsters' heads from the tower and bring them home to win.
+Two to four monster teams, one tower: steal the heads of the other teams and bring them home. A Paper plugin with its own arena, 1.8-style combat and computer opponents, so you can also play alone.
 
-## Requirements
+A modern remake of the 2015 map by **Skywebz**. See [CREDITS.md](CREDITS.md).
 
-- Paper 26.3 and Java 25
-- Minecraft client 26.3; no mods or resource pack needed
+![Preview of the arena](docs/preview.png)
 
-## Install
+## Quick start
 
-Copy `build/libs/monsters-trophies-1.0.0.jar` into the server's `plugins` folder and start the server. The arena is inside the jar and loads as its own world; your other worlds are not changed. The arena is unpacked afresh on every start, so do not build in it.
+**No server yet?** Download `monsters-trophies-server-….zip` from the [latest release](https://github.com/fabrizio-monaco/monsters-trophies/releases/latest) and unpack it.
+
+1. Install [Java 25](https://adoptium.net).
+2. Windows: double-click `start.bat`. Linux and macOS: run `./start.sh`. The first start downloads the Paper server and asks you to accept Mojang's EULA.
+3. Type `whitelist add YourName` and `op YourName` into the server window.
+4. Join `localhost` with Minecraft 26.3. No mods or resource pack needed.
+
+**Already running Paper 26.3?** Put `monsters-trophies-….jar` from the release into the `plugins` folder and restart. The arena loads as its own world; your other worlds are not changed, but players join in the arena. It is unpacked afresh on every start, so do not build in it.
+
+**Auf Deutsch:** ZIP aus dem [neuesten Release](https://github.com/fabrizio-monaco/monsters-trophies/releases/latest) entpacken, Java 25 installieren, `start.bat` oder `start.sh` starten. Die Anleitung liegt als `README.txt` bei, das Spiel selbst ist auf Deutsch und Englisch.
 
 ## Play
 
@@ -29,22 +37,14 @@ Copy `build/libs/monsters-trophies-1.0.0.jar` into the server's `plugins` folder
 
 Prices, timers and rules are in the plugin's `config.yml`. Texts are in English and German, chosen by each player's game language.
 
-## Maps
-
-`map: modern` (default) or `map: classic` in `config.yml` selects the rebuilt or the original arena after a restart. Routes, distances and all functional positions are the same. `docs/preview.png` shows rendered previews.
-
-The modern map is generated from the classic one and checks its own routes:
-
-    python tools/map/build.py src/main/resources/maps/classic.zip src/main/resources/maps/modern.zip
-
-It needs Python with numpy and scipy. Do not decorate with lapis blocks or lime, blue, orange or purple concrete: bridges can be attached to them.
-
-### Map files are not in this repository
-
-The arena is based on the original map by Skywebz, and there is no known permission to redistribute it. Before building, put `classic.zip` and `modern.zip` into `src/main/resources/maps/`.
-
-## Build and test
+## Build
 
     ./gradlew build
 
-`tools/playtest*.py` play matches with bots against a local test server in offline mode. Never run a public server in offline mode.
+This creates the plugin in `build/libs` and the server pack in `build/distributions`. Pushing a tag such as `v1.0.0` publishes both as a release.
+
+## Develop
+
+- `docs/CONCEPT.md` describes the rules and what differs from the original.
+- `tools/playtest*.py` play matches with bots against a local test server in offline mode. Never run a public server in offline mode.
+- `tools/map/build.py <original.zip> <arena.zip>` generates the arena from the original map, which is not included, and checks that all routes still work. It needs Python with numpy and scipy. Do not decorate with lapis blocks or lime, blue, orange or purple concrete: bridges can be attached to them.
